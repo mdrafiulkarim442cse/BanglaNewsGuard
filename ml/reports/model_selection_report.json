@@ -1,0 +1,103 @@
+{
+  "selected_production_module_a": "fake_real_production.joblib (fake-real-v2, Word TF-IDF + LogisticRegression C=3.0)",
+  "selected_production_module_b": "headline_consistency.joblib / relation.joblib (relation-paired-v2, Paired TF-IDF + 6 Pairwise Sim + Balanced LogReg)",
+  "selection_rationale": [
+    "Validation selection lifted random-split accuracy (0.9474 -> 0.9511) and time-based accuracy (0.8316 -> 0.8741) cleanly without peeking at test folds.",
+    "Retains well-calibrated probabilities (Brier=0.0436, ECE=0.0846) and direct exact word coefficients needed for Modules C & D, unlike LinearSVC which had higher temporal accuracy (0.9068) but no native predict_proba.",
+    "Calibration check compared Raw vs Platt vs Isotonic on validation (isotonic won validation); raw LogisticRegression(C=3.0) already achieves near-optimal calibration cleanly and remains lightweight.",
+    "Unseen-publisher generalization remains unsolved by ANY evaluated model due to dataset domain confounding (canonical grouped 0.2917; LOGO Facebook Page 2.59%, Earki.com 0.38%)."
+  ],
+  "candidates": [
+    {
+      "name": "logreg_reg_tuned",
+      "random_acc": 0.9511,
+      "random_macro_f1": 0.9511,
+      "canonical_grouped_acc": 0.2917,
+      "time_acc": 0.8741,
+      "near_dup_grouped_acc": 0.9649,
+      "brier_random": 0.0436,
+      "ece_random": 0.0846,
+      "latency_ms_per_item": 1.631,
+      "native_probabilities": true,
+      "exact_word_xai": true
+    },
+    {
+      "name": "logreg_word_char",
+      "random_acc": 0.9586,
+      "random_macro_f1": 0.9586,
+      "canonical_grouped_acc": 0.2952,
+      "time_acc": 0.895,
+      "near_dup_grouped_acc": 0.9674,
+      "brier_random": 0.0442,
+      "ece_random": 0.0874,
+      "latency_ms_per_item": 2.37,
+      "native_probabilities": true,
+      "exact_word_xai": true
+    },
+    {
+      "name": "logreg_separate_hc",
+      "random_acc": 0.9511,
+      "random_macro_f1": 0.9511,
+      "canonical_grouped_acc": 0.2972,
+      "time_acc": 0.8733,
+      "near_dup_grouped_acc": 0.9649,
+      "brier_random": 0.0407,
+      "ece_random": 0.0833,
+      "latency_ms_per_item": 0.706,
+      "native_probabilities": true,
+      "exact_word_xai": true
+    },
+    {
+      "name": "svc_headline_content",
+      "random_acc": 0.9561,
+      "random_macro_f1": 0.9561,
+      "canonical_grouped_acc": 0.2976,
+      "time_acc": 0.9068,
+      "near_dup_grouped_acc": 0.9661,
+      "brier_random": null,
+      "ece_random": null,
+      "latency_ms_per_item": 0.571,
+      "native_probabilities": false,
+      "exact_word_xai": true
+    },
+    {
+      "name": "logreg_headline_content",
+      "random_acc": 0.9474,
+      "random_macro_f1": 0.9473,
+      "canonical_grouped_acc": 0.2903,
+      "time_acc": 0.8316,
+      "near_dup_grouped_acc": 0.9674,
+      "brier_random": 0.0604,
+      "ece_random": 0.1422,
+      "latency_ms_per_item": 1.546,
+      "native_probabilities": true,
+      "exact_word_xai": true
+    },
+    {
+      "name": "logreg_content_only",
+      "random_acc": 0.9499,
+      "random_macro_f1": 0.9498,
+      "canonical_grouped_acc": 0.2903,
+      "time_acc": 0.819,
+      "near_dup_grouped_acc": 0.9636,
+      "brier_random": 0.0597,
+      "ece_random": 0.1381,
+      "latency_ms_per_item": 0.474,
+      "native_probabilities": true,
+      "exact_word_xai": true
+    },
+    {
+      "name": "logreg_fixed_100w",
+      "random_acc": 0.9185,
+      "random_macro_f1": 0.9183,
+      "canonical_grouped_acc": 0.2947,
+      "time_acc": 0.7781,
+      "near_dup_grouped_acc": 0.9373,
+      "brier_random": 0.0797,
+      "ece_random": 0.1651,
+      "latency_ms_per_item": 0.336,
+      "native_probabilities": true,
+      "exact_word_xai": true
+    }
+  ]
+}

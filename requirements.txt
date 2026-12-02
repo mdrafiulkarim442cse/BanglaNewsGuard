@@ -1,0 +1,11 @@
+# BanglaNewsGuard — SERVING dependencies only (for Vercel).
+# Same as api/requirements.txt. Vercel reads requirements.txt from the
+# project root and/or the api/ folder; keeping both identical avoids
+# depending on which one it picks. For local development use
+# ml/requirements.txt + backend/requirements.txt instead.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+scikit-learn==1.5.2
+numpy==1.26.4
+joblib==1.4.2

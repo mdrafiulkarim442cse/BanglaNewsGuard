@@ -1,0 +1,9 @@
+{
+  "confidence_threshold": 0.55,
+  "oov_threshold": 0.5,
+  "short_input_words": 25,
+  "overlap_threshold": 0.42,
+  "selected_calibrator": "isotonic",
+  "generated_at": "2026-12-02T18:22:31.749649+00:00",
+  "note": "All thresholds selected strictly on internal training/validation splits; never tuned on holdout tests."
+}

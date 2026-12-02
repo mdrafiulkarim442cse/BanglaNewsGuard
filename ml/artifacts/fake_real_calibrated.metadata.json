@@ -1,0 +1,36 @@
+{
+  "model_version": "fake-real-calibrated-v1",
+  "task": "fake_real",
+  "dataset_version": "BanglaFakeNews2025 v3",
+  "dataset_doi": "10.17632/c6hf7g5f3t.3",
+  "training_date": "2026-12-02T18:22:31.753924+00:00",
+  "feature_configuration": "TfidfVectorizer(word 1-2g, max_features=20000) + CalibratedClassifierCV(isotonic, cv=5)",
+  "hyperparameters": {
+    "classifier": "LogisticRegression",
+    "C": 3.0,
+    "calibration_method": "isotonic",
+    "cv": 5
+  },
+  "training_count": 3189,
+  "validation_count": 574,
+  "test_count": 798,
+  "rows_refit_full": 3987,
+  "random_seed": 42,
+  "dataset_sha256": {
+    "real": "e0cc6d5a9522ab738c0ea8f7ebb95e1a54fa2c7ef5e84b81344442dbdf5dac4e",
+    "fake": "95d6cf3782cb4884df1cfb4665b56b4c5fafe4a4ff2e50d5e0e0c645800a7009"
+  },
+  "evaluation_metrics": {
+    "validation_selected_calibrator": "isotonic",
+    "raw_random_brier": 0.0462,
+    "platt_random_brier": 0.0336,
+    "isotonic_random_brier": 0.0382
+  },
+  "note": "Audited calibrated candidate; see calibration_report.json for Raw vs Platt vs Isotonic comparison.",
+  "model_name": "fake_real_calibrated",
+  "artifact_filename": "fake_real_calibrated.joblib",
+  "artifact_bytes": 1818886,
+  "artifact_sha256": "133159159e27fadd4867a3e7c02763e1ff5f2c19fcbe483a1dd02b4c356ddd2d",
+  "scikit_learn_version": "1.5.2",
+  "serialization_roundtrip_verified": true
+}

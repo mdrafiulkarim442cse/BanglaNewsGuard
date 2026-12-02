@@ -1,0 +1,972 @@
+{
+  "dataset": "BanglaFakeNews2025",
+  "version": 3,
+  "url": "https://data.mendeley.com/datasets/c6hf7g5f3t/3",
+  "doi": "10.17632/c6hf7g5f3t.3",
+  "license": "CC BY 4.0",
+  "citation_note": "README.txt inside the v3 zip still carries the v1 DOI (10.17632/c6hf7g5f3t.1); the v3 DOI above is from the Mendeley Data landing page.",
+  "files": {
+    "real": {
+      "filename": "Bangla_Real_News_Dataset.xlsx",
+      "bytes": 3506810,
+      "sha256": "e0cc6d5a9522ab738c0ea8f7ebb95e1a54fa2c7ef5e84b81344442dbdf5dac4e",
+      "rows": 2000,
+      "columns": [
+        "Article ID",
+        "Domain",
+        "Date",
+        "Category",
+        "Headline",
+        "Content",
+        "Label",
+        "Source",
+        "Relation",
+        "F-Type"
+      ],
+      "column_stats": {
+        "Article ID": {
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 2000
+        },
+        "Domain": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 12
+        },
+        "Date": {
+          "dtype": "datetime64[ns]",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1891
+        },
+        "Category": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 19
+        },
+        "Headline": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1990
+        },
+        "Content": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1997
+        },
+        "Label": {
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1
+        },
+        "Source": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 39
+        },
+        "Relation": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1
+        },
+        "F-Type": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1
+        }
+      },
+      "label_values": {
+        "1": 2000
+      },
+      "headline_stats": {
+        "empty": 0,
+        "chars_min": 15,
+        "chars_p10": 32,
+        "chars_p25": 39,
+        "chars_median": 48,
+        "chars_mean": 48.7,
+        "chars_p75": 57,
+        "chars_p90": 67,
+        "chars_max": 110,
+        "words_min": 2,
+        "words_p10": 5,
+        "words_p25": 6,
+        "words_median": 7,
+        "words_mean": 7.3,
+        "words_p75": 9,
+        "words_p90": 10,
+        "words_max": 15
+      },
+      "content_stats": {
+        "empty": 0,
+        "chars_min": 83,
+        "chars_p10": 795,
+        "chars_p25": 1152,
+        "chars_median": 1667,
+        "chars_mean": 2160.6,
+        "chars_p75": 2579,
+        "chars_p90": 4113,
+        "chars_max": 23120,
+        "words_min": 13,
+        "words_p10": 120,
+        "words_p25": 174,
+        "words_median": 253,
+        "words_mean": 326.7,
+        "words_p75": 390,
+        "words_p90": 618,
+        "words_max": 3354
+      }
+    },
+    "fake": {
+      "filename": "Bangla_Fake_News_Dataset.xlsx",
+      "bytes": 1297305,
+      "sha256": "95d6cf3782cb4884df1cfb4665b56b4c5fafe4a4ff2e50d5e0e0c645800a7009",
+      "rows": 2000,
+      "columns": [
+        "Article ID",
+        "Domain",
+        "Date",
+        "Category",
+        "Headline",
+        "Content",
+        "Label",
+        "Source",
+        "Relation",
+        "F-Type"
+      ],
+      "column_stats": {
+        "Article ID": {
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 2000
+        },
+        "Domain": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 21
+        },
+        "Date": {
+          "dtype": "datetime64[ns]",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1954
+        },
+        "Category": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 18
+        },
+        "Headline": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 2000
+        },
+        "Content": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1990
+        },
+        "Label": {
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 1
+        },
+        "Source": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 8
+        },
+        "Relation": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 2
+        },
+        "F-Type": {
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "unique": 4
+        }
+      },
+      "label_values": {
+        "0": 2000
+      },
+      "headline_stats": {
+        "empty": 0,
+        "chars_min": 16,
+        "chars_p10": 37,
+        "chars_p25": 46,
+        "chars_median": 58,
+        "chars_mean": 59.4,
+        "chars_p75": 71,
+        "chars_p90": 83,
+        "chars_max": 241,
+        "words_min": 3,
+        "words_p10": 6,
+        "words_p25": 7,
+        "words_median": 9,
+        "words_mean": 9.0,
+        "words_p75": 11,
+        "words_p90": 13,
+        "words_max": 41
+      },
+      "content_stats": {
+        "empty": 0,
+        "chars_min": 39,
+        "chars_p10": 143,
+        "chars_p25": 194,
+        "chars_median": 368,
+        "chars_mean": 649.3,
+        "chars_p75": 1034,
+        "chars_p90": 1426,
+        "chars_max": 10201,
+        "words_min": 6,
+        "words_p10": 21,
+        "words_p25": 28,
+        "words_median": 53,
+        "words_mean": 101.3,
+        "words_p75": 164,
+        "words_p90": 231,
+        "words_max": 1530
+      }
+    }
+  },
+  "totals": {
+    "rows": 4000,
+    "real_rows": 2000,
+    "fake_rows": 2000,
+    "balanced": true
+  },
+  "label_reconciliation": {
+    "real_file_labels": {
+      "1": 2000
+    },
+    "fake_file_labels": {
+      "0": 2000
+    },
+    "combined_labels": {
+      "1": 2000,
+      "0": 2000
+    },
+    "label_matches_filename": true
+  },
+  "duplicates": {
+    "real": {
+      "exact_headline_content_dup_rows": 3,
+      "normalized_text_dup_rows": 6,
+      "duplicate_article_ids": 0
+    },
+    "fake": {
+      "exact_headline_content_dup_rows": 0,
+      "normalized_text_dup_rows": 6,
+      "duplicate_article_ids": 0
+    },
+    "cross_label_normalized_text_overlap_distinct": 0,
+    "cross_label_normalized_text_overlap_rows": 0,
+    "prefix_200_dup_rows": 39,
+    "high_similarity_non_exact_pairs_ge_0.90": 36,
+    "high_similarity_cross_label_pairs_ge_0.90": 0
+  },
+  "relation_coverage": {
+    "Related": 3464,
+    "Unrelated": 536
+  },
+  "relation_by_label": {
+    "real": {
+      "Related": 2000
+    },
+    "fake": {
+      "Related": 1464,
+      "Unrelated": 536
+    }
+  },
+  "f_type_coverage": {
+    "Not Applicable": 2000,
+    "Fabricated": 1418,
+    "Satire": 524,
+    "Altered": 30,
+    "Clickbaits": 28
+  },
+  "f_type_by_label": {
+    "real": {
+      "Not Applicable": 2000
+    },
+    "fake": {
+      "Fabricated": 1418,
+      "Satire": 524,
+      "Altered": 30,
+      "Clickbaits": 28
+    }
+  },
+  "category_distribution": {
+    "Politics": 791,
+    "International": 537,
+    "Miscellaneous": 451,
+    "Sports": 342,
+    "National": 316,
+    "Lifestyle": 193,
+    "Education": 189,
+    "Finance": 189,
+    "Miscellaneous\t": 181,
+    "Technology": 178,
+    "Entertainment": 170,
+    "Editorial": 155,
+    "Crime": 153,
+    "Crime ": 96,
+    "Entertainment ": 46,
+    "Miscellaneous ": 3,
+    "Finance ": 2,
+    "Sports ": 2,
+    "National\t": 1,
+    "Finance\t": 1,
+    "Entertainmen": 1,
+    "Lifestyle ": 1,
+    "Miscellaneous        ": 1,
+    "Internationa": 1
+  },
+  "domain_top10": {
+    "Facebook Page": 1432,
+    "Prothomalo": 600,
+    "Earki.com": 527,
+    "Samakal News": 365,
+    "Ittefaq": 322,
+    "News 24": 181,
+    "Bangladesh Pratidin": 157,
+    "Independent News": 141,
+    "Jamuna TV": 136,
+    "Independent news": 89
+  },
+  "domain_unique": 26,
+  "domain_canonical_unique": 22,
+  "domain_cramers_v": 0.9862,
+  "domain_purity_summary": {
+    "pure_real_domains": 3,
+    "pure_fake_domains": 12,
+    "mixed_domains": 7,
+    "pure_real_names": [
+      "Amar Sangbad",
+      "BBC News",
+      "Dhaka Tribune"
+    ],
+    "pure_fake_names": [
+      "Anandabazar",
+      "Desh Rupantor",
+      "Dhaka Post",
+      "Earki.com",
+      "Facebook Page",
+      "Kaler Kantho",
+      "NTV",
+      "Somoy News",
+      "Viral News",
+      "Worthy Talk BD",
+      "dakshinanchal24",
+      "rpolitician.com"
+    ],
+    "mixed_names": [
+      "Bangladesh Pratidin",
+      "Independent News",
+      "Ittefaq",
+      "Jamuna TV",
+      "News 24",
+      "Prothom Alo",
+      "Samakal"
+    ]
+  },
+  "publisher_distribution": [
+    {
+      "canonical_domain": "Facebook Page",
+      "real_count": 0,
+      "fake_count": 1432,
+      "total": 1432,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1429,
+      "unrelated_count": 3,
+      "headline_median_words": 8,
+      "headline_mean_words": 8.7,
+      "median_content_words": 35,
+      "mean_content_words": 52.9,
+      "short_lt_60w_count": 1054,
+      "long_ge_150w_count": 52
+    },
+    {
+      "canonical_domain": "Prothom Alo",
+      "real_count": 588,
+      "fake_count": 13,
+      "total": 601,
+      "fake_share": 0.0216,
+      "purity": "mixed",
+      "related_count": 601,
+      "unrelated_count": 0,
+      "headline_median_words": 8,
+      "headline_mean_words": 7.9,
+      "median_content_words": 353,
+      "mean_content_words": 446.8,
+      "short_lt_60w_count": 2,
+      "long_ge_150w_count": 566
+    },
+    {
+      "canonical_domain": "Earki.com",
+      "real_count": 0,
+      "fake_count": 527,
+      "total": 527,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 0,
+      "unrelated_count": 527,
+      "headline_median_words": 9,
+      "headline_mean_words": 9.7,
+      "median_content_words": 200,
+      "mean_content_words": 213.9,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 477
+    },
+    {
+      "canonical_domain": "Samakal",
+      "real_count": 365,
+      "fake_count": 1,
+      "total": 366,
+      "fake_share": 0.0027,
+      "purity": "mixed",
+      "related_count": 365,
+      "unrelated_count": 1,
+      "headline_median_words": 7,
+      "headline_mean_words": 6.9,
+      "median_content_words": 267,
+      "mean_content_words": 339.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 319
+    },
+    {
+      "canonical_domain": "Ittefaq",
+      "real_count": 319,
+      "fake_count": 3,
+      "total": 322,
+      "fake_share": 0.0093,
+      "purity": "mixed",
+      "related_count": 320,
+      "unrelated_count": 2,
+      "headline_median_words": 7,
+      "headline_mean_words": 7.2,
+      "median_content_words": 228,
+      "mean_content_words": 268.1,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 260
+    },
+    {
+      "canonical_domain": "Independent News",
+      "real_count": 227,
+      "fake_count": 3,
+      "total": 230,
+      "fake_share": 0.013,
+      "purity": "mixed",
+      "related_count": 230,
+      "unrelated_count": 0,
+      "headline_median_words": 7,
+      "headline_mean_words": 6.8,
+      "median_content_words": 264,
+      "mean_content_words": 289.7,
+      "short_lt_60w_count": 1,
+      "long_ge_150w_count": 207
+    },
+    {
+      "canonical_domain": "News 24",
+      "real_count": 178,
+      "fake_count": 4,
+      "total": 182,
+      "fake_share": 0.022,
+      "purity": "mixed",
+      "related_count": 181,
+      "unrelated_count": 1,
+      "headline_median_words": 7,
+      "headline_mean_words": 6.9,
+      "median_content_words": 179,
+      "mean_content_words": 223.4,
+      "short_lt_60w_count": 1,
+      "long_ge_150w_count": 105
+    },
+    {
+      "canonical_domain": "Bangladesh Pratidin",
+      "real_count": 156,
+      "fake_count": 1,
+      "total": 157,
+      "fake_share": 0.0064,
+      "purity": "mixed",
+      "related_count": 157,
+      "unrelated_count": 0,
+      "headline_median_words": 7,
+      "headline_mean_words": 7.1,
+      "median_content_words": 202,
+      "mean_content_words": 271.7,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 109
+    },
+    {
+      "canonical_domain": "Jamuna TV",
+      "real_count": 133,
+      "fake_count": 3,
+      "total": 136,
+      "fake_share": 0.0221,
+      "purity": "mixed",
+      "related_count": 134,
+      "unrelated_count": 2,
+      "headline_median_words": 7,
+      "headline_mean_words": 7.6,
+      "median_content_words": 168,
+      "mean_content_words": 198.0,
+      "short_lt_60w_count": 3,
+      "long_ge_150w_count": 76
+    },
+    {
+      "canonical_domain": "Dhaka Tribune",
+      "real_count": 17,
+      "fake_count": 0,
+      "total": 17,
+      "fake_share": 0.0,
+      "purity": "pure_real",
+      "related_count": 17,
+      "unrelated_count": 0,
+      "headline_median_words": 7,
+      "headline_mean_words": 6.6,
+      "median_content_words": 248,
+      "mean_content_words": 253.3,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 14
+    },
+    {
+      "canonical_domain": "BBC News",
+      "real_count": 9,
+      "fake_count": 0,
+      "total": 9,
+      "fake_share": 0.0,
+      "purity": "pure_real",
+      "related_count": 9,
+      "unrelated_count": 0,
+      "headline_median_words": 10,
+      "headline_mean_words": 9.9,
+      "median_content_words": 205,
+      "mean_content_words": 189.8,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 7
+    },
+    {
+      "canonical_domain": "Amar Sangbad",
+      "real_count": 8,
+      "fake_count": 0,
+      "total": 8,
+      "fake_share": 0.0,
+      "purity": "pure_real",
+      "related_count": 8,
+      "unrelated_count": 0,
+      "headline_median_words": 6,
+      "headline_mean_words": 7.1,
+      "median_content_words": 242,
+      "mean_content_words": 218.1,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 6
+    },
+    {
+      "canonical_domain": "Somoy News",
+      "real_count": 0,
+      "fake_count": 4,
+      "total": 4,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 4,
+      "unrelated_count": 0,
+      "headline_median_words": 8,
+      "headline_mean_words": 8.0,
+      "median_content_words": 320,
+      "mean_content_words": 475.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 4
+    },
+    {
+      "canonical_domain": "Anandabazar",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 4,
+      "headline_mean_words": 4.0,
+      "median_content_words": 240,
+      "mean_content_words": 240.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 1
+    },
+    {
+      "canonical_domain": "Desh Rupantor",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 9,
+      "headline_mean_words": 9.0,
+      "median_content_words": 711,
+      "mean_content_words": 711.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 1
+    },
+    {
+      "canonical_domain": "Dhaka Post",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 10,
+      "headline_mean_words": 10.0,
+      "median_content_words": 207,
+      "mean_content_words": 207.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 1
+    },
+    {
+      "canonical_domain": "Kaler Kantho",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 11,
+      "headline_mean_words": 11.0,
+      "median_content_words": 79,
+      "mean_content_words": 79.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 0
+    },
+    {
+      "canonical_domain": "NTV",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 7,
+      "headline_mean_words": 7.0,
+      "median_content_words": 37,
+      "mean_content_words": 37.0,
+      "short_lt_60w_count": 1,
+      "long_ge_150w_count": 0
+    },
+    {
+      "canonical_domain": "Viral News",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 7,
+      "headline_mean_words": 7.0,
+      "median_content_words": 323,
+      "mean_content_words": 323.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 1
+    },
+    {
+      "canonical_domain": "Worthy Talk BD",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 8,
+      "headline_mean_words": 8.0,
+      "median_content_words": 161,
+      "mean_content_words": 161.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 1
+    },
+    {
+      "canonical_domain": "dakshinanchal24",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 10,
+      "headline_mean_words": 10.0,
+      "median_content_words": 146,
+      "mean_content_words": 146.0,
+      "short_lt_60w_count": 0,
+      "long_ge_150w_count": 0
+    },
+    {
+      "canonical_domain": "rpolitician.com",
+      "real_count": 0,
+      "fake_count": 1,
+      "total": 1,
+      "fake_share": 1.0,
+      "purity": "pure_fake",
+      "related_count": 1,
+      "unrelated_count": 0,
+      "headline_median_words": 14,
+      "headline_mean_words": 14.0,
+      "median_content_words": 47,
+      "mean_content_words": 47.0,
+      "short_lt_60w_count": 1,
+      "long_ge_150w_count": 0
+    }
+  ],
+  "source_top10": {
+    "Reporter": 2446,
+    "rumorscanner.com": 1125,
+    "fact-watch.org": 302,
+    "Reuters": 26,
+    "BBC": 10,
+    "jachai.org": 10,
+    "Al Jazeera": 8,
+    "AFP": 7,
+    "CNN": 6,
+    "Bold Sky": 6
+  },
+  "source_unique": 45,
+  "source_canonical_unique": 43,
+  "source_cramers_v": 0.7553,
+  "length_by_year": {
+    "2021": {
+      "total": 571,
+      "real_count": 540,
+      "fake_count": 31,
+      "content_words_median_all": 217,
+      "content_words_median_real": 224,
+      "content_words_median_fake": 79
+    },
+    "2022": {
+      "total": 416,
+      "real_count": 215,
+      "fake_count": 201,
+      "content_words_median_all": 149,
+      "content_words_median_real": 242,
+      "content_words_median_fake": 30
+    },
+    "2023": {
+      "total": 559,
+      "real_count": 141,
+      "fake_count": 418,
+      "content_words_median_all": 133,
+      "content_words_median_real": 252,
+      "content_words_median_fake": 52
+    },
+    "2024": {
+      "total": 1306,
+      "real_count": 761,
+      "fake_count": 545,
+      "content_words_median_all": 196,
+      "content_words_median_real": 246,
+      "content_words_median_fake": 84
+    },
+    "2025": {
+      "total": 1147,
+      "real_count": 342,
+      "fake_count": 805,
+      "content_words_median_all": 85,
+      "content_words_median_real": 379,
+      "content_words_median_fake": 49
+    }
+  },
+  "relation_confounding": {
+    "cramers_v": 0.3934,
+    "p_fake_given_unrelated": 1.0,
+    "p_related_given_real": 1.0,
+    "length_by_relation": {
+      "Related": {
+        "empty": 0,
+        "chars_min": 39,
+        "chars_p10": 167,
+        "chars_p25": 290,
+        "chars_median": 989,
+        "chars_mean": 1418.2,
+        "chars_p75": 1855,
+        "chars_p90": 3168,
+        "chars_max": 23120,
+        "words_min": 6,
+        "words_p10": 24,
+        "words_p25": 43,
+        "words_median": 149,
+        "words_mean": 214.1,
+        "words_p75": 285,
+        "words_p90": 481,
+        "words_max": 3354
+      },
+      "Unrelated": {
+        "empty": 0,
+        "chars_min": 146,
+        "chars_p10": 904,
+        "chars_p25": 1063,
+        "chars_median": 1245,
+        "chars_mean": 1318.9,
+        "chars_p75": 1498,
+        "chars_p90": 1892,
+        "chars_max": 2867,
+        "words_min": 22,
+        "words_p10": 150,
+        "words_p25": 169,
+        "words_median": 200,
+        "words_mean": 213.2,
+        "words_p75": 241,
+        "words_p90": 303,
+        "words_max": 455
+      }
+    },
+    "relation_by_length_bin": {
+      "short_lt_60w": {
+        "total": 1063,
+        "related": 1061,
+        "unrelated": 2,
+        "unrelated_pct": 0.19
+      },
+      "medium_60_149w": {
+        "total": 730,
+        "related": 679,
+        "unrelated": 51,
+        "unrelated_pct": 6.99
+      },
+      "long_ge_150w": {
+        "total": 2207,
+        "related": 1724,
+        "unrelated": 483,
+        "unrelated_pct": 21.88
+      }
+    },
+    "relation_by_publisher": [
+      {
+        "canonical_domain": "Facebook Page",
+        "related": 1429,
+        "unrelated": 3,
+        "unrelated_share_of_domain": 0.0021
+      },
+      {
+        "canonical_domain": "Prothom Alo",
+        "related": 601,
+        "unrelated": 0,
+        "unrelated_share_of_domain": 0.0
+      },
+      {
+        "canonical_domain": "Earki.com",
+        "related": 0,
+        "unrelated": 527,
+        "unrelated_share_of_domain": 1.0
+      },
+      {
+        "canonical_domain": "Samakal",
+        "related": 365,
+        "unrelated": 1,
+        "unrelated_share_of_domain": 0.0027
+      },
+      {
+        "canonical_domain": "Ittefaq",
+        "related": 320,
+        "unrelated": 2,
+        "unrelated_share_of_domain": 0.0062
+      },
+      {
+        "canonical_domain": "Independent News",
+        "related": 230,
+        "unrelated": 0,
+        "unrelated_share_of_domain": 0.0
+      },
+      {
+        "canonical_domain": "News 24",
+        "related": 181,
+        "unrelated": 1,
+        "unrelated_share_of_domain": 0.0055
+      },
+      {
+        "canonical_domain": "Bangladesh Pratidin",
+        "related": 157,
+        "unrelated": 0,
+        "unrelated_share_of_domain": 0.0
+      },
+      {
+        "canonical_domain": "Jamuna TV",
+        "related": 134,
+        "unrelated": 2,
+        "unrelated_share_of_domain": 0.0147
+      }
+    ]
+  },
+  "date_range": {
+    "min": "2021-01-01",
+    "max": "2026-12-18",
+    "valid_min": "2021-01-01",
+    "valid_max": "2025-12-31",
+    "missing": 0,
+    "per_year": {
+      "2021": 571,
+      "2022": 416,
+      "2023": 559,
+      "2024": 1306,
+      "2025": 1147,
+      "2026": 1
+    }
+  },
+  "date_anomalies": [
+    {
+      "combined_row_index": 1416,
+      "source_file": "Bangla_Real_News_Dataset.xlsx",
+      "article_id": 1417,
+      "label": 1,
+      "raw_date_str": "2026-12-18 01:00:00",
+      "raw_date_type": "Timestamp",
+      "parsed_date": "2026-12-18 01:00:00",
+      "domain": "Samakal News",
+      "canonical_domain": "Samakal",
+      "category": "Miscellaneous",
+      "relation": "Related",
+      "f_type": "Not Applicable",
+      "headline": "বিজয় দিবসে জাতীয় স্মৃতিসৌধে কর্মসংস্থান ব্যাংকের শ্রদ্ধা",
+      "reason": "Date after stated 2021-2025 publication range"
+    }
+  ],
+  "article_id": {
+    "unique_combined": 2000,
+    "overlap_between_files": 2000,
+    "note": "Article IDs restart per file (both files use the same ID range), so an Article ID identifies a row only together with its file/label."
+  },
+  "data_quality_notes": {
+    "category_raw_unique": 24,
+    "category_claimed": 12,
+    "category_note": "Raw Category values contain trailing whitespace/tabs and truncated strings (e.g. 'Miscellaneous\\t', 'Crime ', 'Entertainmen', 'Internationa'); the 12 claimed categories only appear after stripping whitespace. Training code must normalise Category before any grouped evaluation.",
+    "future_dated_rows": 1,
+    "future_date_note": "One row is dated 2026-12-18, outside the claimed 2021-2025 range; kept as-is, flagged here.",
+    "length_note": "Real articles are much longer than fake ones (median content 250 vs 53 words). Content length therefore partly separates the classes; the model may lean on length-like TF-IDF patterns. Reported as a caveat, not fixed by trimming text.",
+    "relation_label_note": "All 536 Unrelated rows are in the fake file (real file is 100% Related). Relation is therefore correlated with Label; the headline-content model must be evaluated on its own labels, not mistaken for a truth detector."
+  }
+}

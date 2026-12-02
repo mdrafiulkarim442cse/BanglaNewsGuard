@@ -1,0 +1,8 @@
+# ML training + inference dependencies (Python 3.11/3.12, Windows 11, 8 GB RAM)
+scikit-learn==1.5.2
+pandas==2.2.3
+numpy==1.26.4
+joblib==1.4.2
+openpyxl==3.1.5
+matplotlib==3.9.2
+pytest==8.3.4

@@ -1,0 +1,23 @@
+canonical_domain,real_count,fake_count,total,fake_share,purity,related_count,unrelated_count,headline_median_words,headline_mean_words,median_content_words,mean_content_words,short_lt_60w_count,long_ge_150w_count
+Facebook Page,0,1432,1432,1.0,pure_fake,1429,3,8,8.7,35,52.9,1054,52
+Prothom Alo,588,13,601,0.0216,mixed,601,0,8,7.9,353,446.8,2,566
+Earki.com,0,527,527,1.0,pure_fake,0,527,9,9.7,200,213.9,0,477
+Samakal,365,1,366,0.0027,mixed,365,1,7,6.9,267,339.0,0,319
+Ittefaq,319,3,322,0.0093,mixed,320,2,7,7.2,228,268.1,0,260
+Independent News,227,3,230,0.013,mixed,230,0,7,6.8,264,289.7,1,207
+News 24,178,4,182,0.022,mixed,181,1,7,6.9,179,223.4,1,105
+Bangladesh Pratidin,156,1,157,0.0064,mixed,157,0,7,7.1,202,271.7,0,109
+Jamuna TV,133,3,136,0.0221,mixed,134,2,7,7.6,168,198.0,3,76
+Dhaka Tribune,17,0,17,0.0,pure_real,17,0,7,6.6,248,253.3,0,14
+BBC News,9,0,9,0.0,pure_real,9,0,10,9.9,205,189.8,0,7
+Amar Sangbad,8,0,8,0.0,pure_real,8,0,6,7.1,242,218.1,0,6
+Somoy News,0,4,4,1.0,pure_fake,4,0,8,8.0,320,475.0,0,4
+Anandabazar,0,1,1,1.0,pure_fake,1,0,4,4.0,240,240.0,0,1
+Desh Rupantor,0,1,1,1.0,pure_fake,1,0,9,9.0,711,711.0,0,1
+Dhaka Post,0,1,1,1.0,pure_fake,1,0,10,10.0,207,207.0,0,1
+Kaler Kantho,0,1,1,1.0,pure_fake,1,0,11,11.0,79,79.0,0,0
+NTV,0,1,1,1.0,pure_fake,1,0,7,7.0,37,37.0,1,0
+Viral News,0,1,1,1.0,pure_fake,1,0,7,7.0,323,323.0,0,1
+Worthy Talk BD,0,1,1,1.0,pure_fake,1,0,8,8.0,161,161.0,0,1
+dakshinanchal24,0,1,1,1.0,pure_fake,1,0,10,10.0,146,146.0,0,0
+rpolitician.com,0,1,1,1.0,pure_fake,1,0,14,14.0,47,47.0,1,0

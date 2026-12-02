@@ -1,0 +1,36 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/node_modules/
+.next/
+dist/
+dist-ssr/
+*.local
+
+# Env / secrets — never commit these
+.env
+.env.local
+.env.*.local
+
+# Databases / local data
+backend/data/*.db
+*.db
+*.sqlite3
+data/processed/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.log

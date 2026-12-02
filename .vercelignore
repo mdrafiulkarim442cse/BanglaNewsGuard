@@ -1,0 +1,13 @@
+# Files Vercel must NOT upload (keeps the deployment small).
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+node_modules/
+data/
+tests/
+docs/
+scripts/
+.git/

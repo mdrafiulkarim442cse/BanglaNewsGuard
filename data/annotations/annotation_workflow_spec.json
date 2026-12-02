@@ -1,0 +1,20 @@
+{
+  "status": "workflow_ready_zero_synthetic_records",
+  "strict_rules": [
+    "Never merge supplementary records automatically into BanglaFakeNews2025 v3 or production joblib models.",
+    "Do not scrape or auto-label Fake solely because an article originates from a satire or fact-checking domain.",
+    "Every record requires verifiable source_url, published_date, publisher_domain, license_or_rights, and dual independent annotations.",
+    "All disagreements between annotator_1 and annotator_2 require explicit adjudicated decision + adjudication_notes."
+  ],
+  "publisher_allowed_labels": [
+    "Fake",
+    "Real",
+    "Uncertain"
+  ],
+  "relation_allowed_labels": [
+    "Related",
+    "Uncertain / insufficient context",
+    "Unrelated"
+  ],
+  "minimum_target_kappa": 0.75
+}

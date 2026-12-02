@@ -1,0 +1,11 @@
+# BanglaNewsGuard — SERVING dependencies only (for Vercel).
+# Training deps (pandas, matplotlib, openpyxl) are NOT needed to serve
+# predictions and are left out on purpose: scikit-learn + numpy + scipy
+# are already ~200 MB, and the Vercel Python function bundle limit is
+# 500 MB unzipped. Keep this list minimal.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+scikit-learn==1.5.2
+numpy==1.26.4
+joblib==1.4.2

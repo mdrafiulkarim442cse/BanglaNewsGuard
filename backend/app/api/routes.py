@@ -1,0 +1,232 @@
+"""API endpoints: /api/health, /api/model/metrics, /api/analyze,
+/api/history, /api/statistics.
+
+No file paths, environment values or secrets appear in any response.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, Query, Request
+
+from ..schemas import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    HealthResponse,
+    HistoryItem,
+    HistoryResponse,
+    ModelMetricsResponse,
+    StatisticsResponse,
+)
+from ..services.history import (
+    delete_all_history,
+    delete_history_item,
+    get_history_item,
+    get_statistics,
+    list_history,
+    save_analysis,
+)
+from ..services.predictor import ModelNotLoadedError
+
+router = APIRouter()
+
+
+def _excerpt(text: str, limit: int = 200) -> str:
+    text = (text or "").strip()
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+@router.get("/health", response_model=HealthResponse)
+def health(request: Request):
+    predictor = request.app.state.predictor
+    return HealthResponse(
+        status="ok" if predictor.loaded else "degraded",
+        model_loaded=predictor.loaded,
+        model=predictor.model_name if predictor.loaded else None,
+        model_version=predictor.model_version if predictor.loaded else None,
+        database="ok",
+    )
+
+
+def _load_evaluation_json(name: str):
+    path = Path(__file__).resolve().parents[3] / "ml" / "reports" / name
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+@router.get("/model/metrics", response_model=ModelMetricsResponse)
+def model_metrics(request: Request):
+    """Real holdout, calibration, length-bias, matching & selection metrics (never invented)."""
+    predictor = request.app.state.predictor
+    fake_real = _load_evaluation_json("fake_real_evaluation.json")
+    relation = _load_evaluation_json("relation_evaluation.json")
+    length_bias = _load_evaluation_json("length_bias_evaluation.json")
+    synthetic_stress = _load_evaluation_json("synthetic_stress_report.json")
+    calibration = _load_evaluation_json("calibration_report.json")
+    headline_matching = _load_evaluation_json("headline_matching_analysis.json")
+    thresholds = _load_evaluation_json("calibration_thresholds.json")
+    model_selection = _load_evaluation_json("model_selection_report.json")
+    if not predictor.loaded or fake_real is None:
+        return ModelMetricsResponse(
+            status="no_model",
+            models={
+                "fake_real": {"loaded": predictor.loaded, "model": predictor.model_name,
+                              "version": predictor.model_version, "prediction_status": "Model unavailable"},
+                "relation": {"loaded": predictor.relation_loaded,
+                             "version": predictor.relation_model_version},
+            },
+            evaluation={},
+            notes=["Model unavailable: no trained model or evaluation report is available yet. "
+                   "Train with: python -m ml.experiments (needs the dataset in data/raw/)."],
+        )
+    fr_sha = (getattr(predictor, "fake_real_meta", {}) or {}).get("artifact_sha256", "")
+    rel_sha = (getattr(predictor, "relation_meta", {}) or {}).get("artifact_sha256", "")
+    return ModelMetricsResponse(
+        status="ok",
+        models={
+            "fake_real": {"loaded": True, "model": predictor.model_name,
+                          "version": predictor.model_version,
+                          "production_artifact": "fake_real_production.joblib",
+                          "artifact_sha256_prefix": fr_sha[:16] if fr_sha else None},
+            "relation": {"loaded": predictor.relation_loaded,
+                         "version": predictor.relation_model_version,
+                         "production_artifact": "headline_consistency.joblib",
+                         "artifact_sha256_prefix": rel_sha[:16] if rel_sha else None},
+        },
+        evaluation={
+            "fake_real": fake_real,
+            "relation": relation,
+            "length_bias": length_bias,
+            "synthetic_stress": synthetic_stress,
+            "calibration": calibration,
+            "headline_matching": headline_matching,
+            "thresholds": thresholds,
+            "model_selection": model_selection,
+        },
+        notes=[
+            "Metrics are holdout metrics (seed 42). Random-split numbers measure "
+            "same-publisher performance only; see canonical source-grouped, StratifiedGroupKFold, "
+            "LOGO, and length-bias evaluations for generalization limits.",
+            "Validation splits selected hyperparameters, calibration methods, and uncertainty/overlap thresholds — never test splits.",
+        ],
+    )
+
+
+@router.post("/analyze", response_model=AnalyzeResponse, status_code=201)
+def analyze(payload: AnalyzeRequest, request: Request):
+    predictor = request.app.state.predictor
+    try:
+        result = predictor.predict(payload.headline, payload.content)
+    except ModelNotLoadedError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    settings = request.app.state.settings
+    record = None
+    if settings.history_enabled:
+        session_factory = request.app.state.session_factory
+        with session_factory() as session:
+            content = " ".join(
+                part for part in [payload.headline, payload.content] if part)
+            record = save_analysis(
+                session, headline=payload.headline, content=content,
+                prediction_result=result)
+    return AnalyzeResponse(
+        id=record.id if record else 0,
+        prediction=result["prediction"],
+        display_label=result["display_label"],
+        model_score=result["model_score"],
+        probabilities=result["probabilities"],
+        model=result["model"],
+        model_version=result["model_version"],
+        prediction_status=result.get("prediction_status", "Normal prediction"),
+        prediction_statuses=result.get("prediction_statuses", ["Normal prediction"]),
+        requires_verification=True,
+        disclaimer=result["disclaimer"],
+        headline=payload.headline,
+        created_at=record.created_at if record else datetime.now(timezone.utc),
+        relation=result.get("relation"),
+        relation_model=result.get("relation_model"),
+        relation_model_version=result.get("relation_model_version"),
+        relation_model_prediction=result.get("relation_model_prediction"),
+        lexical_overlap_score=result.get("lexical_overlap_score"),
+        possible_mismatch_warning=result.get("possible_mismatch_warning"),
+        explanation_fake_real=result.get("explanation_fake_real"),
+        explanation_relation=result.get("explanation_relation"),
+        uncertainty=result.get("uncertainty"),
+        uncertainty_warning=result.get("uncertainty_warning"),
+    )
+
+
+@router.get("/history", response_model=HistoryResponse)
+def history(
+    request: Request,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    with request.app.state.session_factory() as session:
+        total, rows = list_history(session, limit=limit, offset=offset)
+        return HistoryResponse(total=total, items=[
+            HistoryItem(
+                id=r.id, headline=r.headline,
+                text_excerpt=_excerpt(r.content),
+                prediction=r.prediction, display_label=r.display_label,
+                model_score=r.model_score, model_version=r.model_version,
+                created_at=r.created_at,
+            ) for r in rows
+        ])
+
+
+@router.get("/history/{record_id}")
+def history_item(record_id: int, request: Request):
+    with request.app.state.session_factory() as session:
+        record = get_history_item(session, record_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="History item not found.")
+        return {
+            "id": record.id,
+            "headline": record.headline,
+            "content": record.content,
+            "prediction": record.prediction,
+            "display_label": record.display_label,
+            "model_score": record.model_score,
+            "probabilities": {"real": record.prob_real, "fake": record.prob_fake},
+            "model_version": record.model_version,
+            "relation": (
+                {
+                    "prediction": record.relation_prediction,
+                    "display_label": record.relation_display_label,
+                    "model_score": record.relation_score,
+                    "probabilities": None,
+                }
+                if record.relation_prediction
+                else None
+            ),
+            "created_at": record.created_at,
+        }
+
+
+@router.delete("/history/{record_id}", status_code=204)
+def delete_history(record_id: int, request: Request):
+    with request.app.state.session_factory() as session:
+        if not delete_history_item(session, record_id):
+            raise HTTPException(status_code=404, detail="History item not found.")
+    return None
+
+
+@router.delete("/history", status_code=200)
+def clear_history(request: Request):
+    with request.app.state.session_factory() as session:
+        count = delete_all_history(session)
+    return {"deleted": count}
+
+
+@router.get("/statistics", response_model=StatisticsResponse)
+def statistics(request: Request):
+    with request.app.state.session_factory() as session:
+        return StatisticsResponse(**get_statistics(session))

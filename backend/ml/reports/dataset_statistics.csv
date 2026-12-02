@@ -1,0 +1,35 @@
+section,metric,value,detail
+totals,total_rows,4000,BanglaFakeNews2025 v3 combined Bangla files
+totals,real_rows,2000,Bangla_Real_News_Dataset.xlsx (Label=1)
+totals,fake_rows,2000,Bangla_Fake_News_Dataset.xlsx (Label=0)
+totals,balanced,True,1:1 class balance
+integrity,real_file_bytes,3506810,e0cc6d5a9522ab738c0ea8f7ebb95e1a54fa2c7ef5e84b81344442dbdf5dac4e
+integrity,fake_file_bytes,1297305,95d6cf3782cb4884df1cfb4665b56b4c5fafe4a4ff2e50d5e0e0c645800a7009
+duplicates,real_exact_dups,3,Within real file
+duplicates,real_normalized_dups,6,Within real file
+duplicates,fake_exact_dups,0,Within fake file
+duplicates,fake_normalized_dups,6,Within fake file
+duplicates,cross_label_overlap,0,Across Real and Fake
+dates,date_min,2021-01-01,Earliest publication date
+dates,date_max,2026-12-18,Includes 1 future-dated anomaly (2026-12-18)
+dates,missing_dates,0,Zero missing dates
+quality,category_raw_unique,24,12 nominal categories after .strip()
+quality,unique_domains,26,Combined unique domains
+quality,unique_sources,45,Combined unique sources
+lengths,real_headline_words_median,7,mean=7.3
+lengths,fake_headline_words_median,9,mean=9.0
+lengths,real_content_words_median,253,mean=326.7
+lengths,fake_content_words_median,53,mean=101.3
+relation,Related,3464,Combined dataset
+relation,Unrelated,536,Combined dataset
+f_type,Not Applicable,2000,Combined dataset
+f_type,Fabricated,1418,Combined dataset
+f_type,Satire,524,Combined dataset
+f_type,Altered,30,Combined dataset
+f_type,Clickbaits,28,Combined dataset
+year,2021,571,Articles per year
+year,2022,416,Articles per year
+year,2023,559,Articles per year
+year,2024,1306,Articles per year
+year,2025,1147,Articles per year
+year,2026,1,Articles per year

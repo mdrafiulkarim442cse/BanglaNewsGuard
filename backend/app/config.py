@@ -1,0 +1,63 @@
+"""Backend settings.
+
+All settings come from the environment with safe local defaults.
+No secret is read here, and no setting value is ever returned in
+an API response -- error messages stay generic.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Milestone-2 production artifacts (preferred).
+DEFAULT_PRODUCTION_PATH = PROJECT_ROOT / "ml" / "artifacts" / "fake_real_production.joblib"
+DEFAULT_RELATION_PATH = PROJECT_ROOT / "ml" / "artifacts" / "relation.joblib"
+# Legacy single-model artifact (fallback for Fake/Real only).
+DEFAULT_MODEL_PATH = PROJECT_ROOT / "ml" / "artifacts" / "model.joblib"
+# Fallback location some setups call "models/".
+FALLBACK_MODEL_PATH = PROJECT_ROOT / "ml" / "models" / "model.joblib"
+# On Vercel the filesystem is read-only except /tmp, so the SQLite
+# file must live there. History on Vercel is therefore ephemeral:
+# each function instance has its own /tmp, and nothing persists
+# between deployments. Set BNG_DB_PATH explicitly to override.
+DEFAULT_DB_PATH = (
+    Path("/tmp/banglanewsguard.db")
+    if os.environ.get("VERCEL") == "1"
+    else PROJECT_ROOT / "backend" / "data" / "app.db"
+)
+
+
+@dataclass
+class Settings:
+    production_path: Path = field(default_factory=lambda: Path(
+        os.environ.get("BNG_PRODUCTION_MODEL_PATH", str(DEFAULT_PRODUCTION_PATH))))
+    relation_path: Path = field(default_factory=lambda: Path(
+        os.environ.get("BNG_RELATION_MODEL_PATH", str(DEFAULT_RELATION_PATH))))
+    model_path: Path = field(default_factory=lambda: Path(
+        os.environ.get("BNG_MODEL_PATH", str(DEFAULT_MODEL_PATH))))
+    fallback_model_path: Path = FALLBACK_MODEL_PATH
+    rate_limit_per_minute: int = int(os.environ.get("BNG_RATE_LIMIT_PER_MINUTE", "30"))
+    db_path: Path = field(default_factory=lambda: Path(
+        os.environ.get("BNG_DB_PATH", str(DEFAULT_DB_PATH))))
+    frontend_origin: str = os.environ.get(
+        "BNG_FRONTEND_ORIGIN", "http://localhost:5173,http://127.0.0.1:5173")
+    host: str = os.environ.get("BNG_HOST", "127.0.0.1")
+    port: int = int(os.environ.get("BNG_PORT", "8000"))
+    max_headline_chars: int = 500
+    max_content_chars: int = 20000
+    # History is stored ONLY in the local SQLite file (see the history
+    # policy in the project README). No data leaves the machine.
+    history_enabled: bool = os.environ.get("BNG_HISTORY_ENABLED", "1") == "1"
+
+    def resolve_model_path(self) -> Path | None:
+        """Return the first existing model path, else the primary path.
+
+        The returned path is used internally only -- never in responses.
+        """
+        if self.model_path.exists():
+            return self.model_path
+        if self.fallback_model_path.exists():
+            return self.fallback_model_path
+        return self.model_path

@@ -1,0 +1,7 @@
+# Backend dependencies (Python 3.11/3.12, Windows 11, 8 GB RAM)
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+httpx==0.28.1
+# ML inference deps live in ml/requirements.txt (scikit-learn, pandas,
+# numpy, joblib, openpyxl, matplotlib) -- the backend imports ml.predict.
