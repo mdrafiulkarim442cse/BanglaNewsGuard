@@ -1,15 +1,15 @@
 {
-  "name": "banglanewsguard",
-  "version": "0.2.0",
-  "private": true,
   "description": "BanglaNewsGuard — ML-based Bangla fake news detection (React frontend + FastAPI backend).",
+  "name": "banglanewsguard",
+  "private": true,
   "scripts": {
-    "setup": "node scripts/cli.mjs setup",
-    "dev": "node scripts/cli.mjs dev",
     "build": "npm --prefix frontend run build",
+    "dev": "node scripts/cli.mjs dev",
+    "integration": "node scripts/cli.mjs integration",
     "lint": "npm --prefix frontend run lint",
     "preview": "npm --prefix frontend run preview",
-    "test": "node scripts/cli.mjs test",
-    "integration": "node scripts/cli.mjs integration"
-  }
+    "setup": "node scripts/cli.mjs setup",
+    "test": "node scripts/cli.mjs test"
+  },
+  "version": "0.2.0"
 }

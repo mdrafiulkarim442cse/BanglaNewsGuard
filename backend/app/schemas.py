@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -36,6 +36,14 @@ class RelationResult(BaseModel):
     possible_mismatch_warning: bool = False
     overlap: Optional[dict] = None
     mismatch_guard_triggered: bool = False
+    relation_assessment: Optional[Literal["Related", "Possibly Unrelated", "Insufficient Evidence"]] = None
+    relation_assessment_bn: Optional[str] = None
+    assessment_reason: Optional[str] = None
+    assessment_reason_bn: Optional[str] = None
+    matched_terms: list[str] = []
+    missing_terms: list[str] = []
+    matched_digits: list[str] = []
+    missing_digits: list[str] = []
 
 
 class MismatchWarning(BaseModel):
@@ -45,6 +53,10 @@ class MismatchWarning(BaseModel):
     word_overlap: Optional[float] = None
     stem_overlap: Optional[float] = None
     char3_overlap: Optional[float] = None
+    matched_terms: list[str] = []
+    missing_terms: list[str] = []
+    matched_digits: list[str] = []
+    missing_digits: list[str] = []
     message: str = ""
     message_bn: str = ""
 
@@ -77,6 +89,7 @@ class Uncertainty(BaseModel):
     prediction_statuses: list[str] = ["Normal prediction"]
     uncertain: bool
     reasons: list[str] = []
+    reasons_bn: list[str] = []
 
 
 class AnalyzeResponse(BaseModel):
@@ -87,6 +100,7 @@ class AnalyzeResponse(BaseModel):
     probabilities: dict
     model: str
     model_version: Optional[str] = None
+    model_calibration_method: Optional[str] = None
     prediction_status: str = "Normal prediction"
     prediction_statuses: list[str] = ["Normal prediction"]
     requires_verification: bool = True
@@ -102,6 +116,8 @@ class AnalyzeResponse(BaseModel):
     possible_mismatch_warning: Optional[MismatchWarning] = None
     explanation_fake_real: Optional[Explanation] = None
     explanation_relation: Optional[Explanation] = None
+    explanation_summary_en: Optional[str] = None
+    explanation_summary_bn: Optional[str] = None
     uncertainty: Optional[Uncertainty] = None
     uncertainty_warning: Optional[Uncertainty] = None
 
@@ -143,3 +159,51 @@ class HealthResponse(BaseModel):
     model: Optional[str] = None
     model_version: Optional[str] = None
     database: Literal["ok", "error"] = "ok"
+
+
+class SampleStatusResponse(BaseModel):
+    fake_count: int
+    real_count: int
+    total_count: int
+    fake_available: bool
+    real_available: bool
+    fake_source: Optional[str] = None
+    real_source: Optional[str] = None
+    columns: list[str] = []
+    default_first_dataset: Literal["fake", "real"] = "fake"
+    message: str
+
+
+class NextSampleRequest(BaseModel):
+    last_type: Optional[Literal["fake", "real"]] = None
+    dataset_type: Optional[Literal["fake", "real"]] = None
+    seen_fake_indices: list[int] = Field(default_factory=list, max_length=10000)
+    seen_real_indices: list[int] = Field(default_factory=list, max_length=10000)
+
+
+class DatasetSampleResponse(BaseModel):
+    record_index: int
+    dataset_type: Literal["fake", "real"]
+    dataset_source: str
+    ground_truth_label: Literal["Fake", "Real"]
+    ground_truth_value: Literal[0, 1]
+    source_file: str
+    article_id: Optional[Any] = None
+    domain: str = ""
+    date: str = ""
+    category: str = ""
+    headline: str = ""
+    content: str = ""
+    label: Optional[Any] = None
+    source: str = ""
+    relation: str = ""
+    f_type: str = ""
+    fields: dict[str, Any] = {}
+    fake_pool_total: int
+    real_pool_total: int
+    remaining_in_pool: int
+    cycle_reset: bool = False
+    fallback_used: bool = False
+    next_dataset_type: Literal["fake", "real"]
+    next_dataset_source: str
+    next_ground_truth_label: Literal["Fake", "Real"]

@@ -32,6 +32,7 @@ from .api.routes import router  # noqa: E402
 from .config import Settings  # noqa: E402
 from .db import init_db, make_engine, make_session_factory  # noqa: E402
 from .services.predictor import Predictor  # noqa: E402
+from .services.sample_loader import DatasetSampleLoader  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("banglanewsguard")
@@ -73,12 +74,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     predictor = Predictor(
         settings.production_path, settings.relation_path, settings.model_path
     )
+    sample_loader = DatasetSampleLoader(
+        settings.fake_dataset_path, settings.real_dataset_path
+    )
     engine = make_engine(settings.db_path)
     session_factory = make_session_factory(engine)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         init_db(engine)
+        sample_loader.load()
         if predictor.load():
             logger.info("Model loaded at startup.")
         else:
@@ -99,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.predictor = predictor
+    app.state.sample_loader = sample_loader
     app.state.engine = engine
     app.state.session_factory = session_factory
 

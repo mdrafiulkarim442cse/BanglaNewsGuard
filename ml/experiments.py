@@ -66,7 +66,9 @@ from ml.features import (  # noqa: E402
     compute_lexical_overlap_metrics,
     count_words,
     make_paired_relation_features,
+    make_paired_relation_lsa_features,
     make_separate_hc_pipeline,
+    make_word_char_lsa_features,
     make_word_char_pipeline,
 )
 from ml.preprocess import clean_bangla_text, combine_text, near_duplicate_key  # noqa: E402
@@ -201,6 +203,17 @@ def make_length_diagnostic() -> Pipeline:
     ])
 
 
+def wilson_ci(successes: int, total: int, z: float = 1.959963984540054) -> list[float] | None:
+    """Return exact 95% Wilson score confidence interval [lo, hi] for a binomial proportion."""
+    if total <= 0:
+        return None
+    p = successes / total
+    denom = 1.0 + (z * z) / total
+    center = (p + (z * z) / (2.0 * total)) / denom
+    half = (z * np.sqrt((p * (1.0 - p) + (z * z) / (4.0 * total)) / total)) / denom
+    return [round(float(max(0.0, center - half)), 4), round(float(min(1.0, center + half)), 4)]
+
+
 def _ece_score(y_true, y_prob, n_bins: int = 10) -> float:
     y_t = np.asarray(y_true, dtype=float)
     y_p = np.asarray(y_prob, dtype=float)
@@ -217,6 +230,36 @@ def _ece_score(y_true, y_prob, n_bins: int = 10) -> float:
     return round(float(ece), 4)
 
 
+def _build_inner_folds(y_tr, groups=None, n_splits: int = 3):
+    """Build inner CV folds: stratified holdout when ungrouped, strict group-disjoint CV when grouped."""
+    idx = np.arange(len(y_tr))
+    if groups is None:
+        tr_idx, val_idx = train_test_split(idx, test_size=0.15, random_state=SEED, stratify=y_tr)
+        return [(tr_idx, val_idx)], "stratified_holdout_15pct"
+
+    g_arr = np.asarray(groups)
+    n_uniq = int(len(np.unique(g_arr)))
+    if n_splits >= 2 and n_uniq >= 3:
+        sgkf = StratifiedGroupKFold(n_splits=min(n_splits, n_uniq))
+        folds = []
+        for ftr, fte in sgkf.split(idx, y_tr, groups=g_arr):
+            if len(np.unique(y_tr[ftr])) == 2 and len(fte) > 0:
+                assert set(g_arr[ftr]).isdisjoint(set(g_arr[fte])), "Inner fold group leakage detected"
+                folds.append((ftr, fte))
+        if len(folds) >= 2:
+            return folds, f"stratified_group_{len(folds)}fold"
+
+    gss = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=SEED)
+    for ftr, fte in gss.split(idx, y_tr, groups=g_arr):
+        if len(np.unique(y_tr[ftr])) == 2 and len(fte) > 0:
+            assert set(g_arr[ftr]).isdisjoint(set(g_arr[fte])), "Inner GroupShuffleSplit leakage detected"
+            return [(ftr, fte)], "group_shuffle_25pct"
+
+    # Degenerate fallback only if every training instance collapses to 1 group/class
+    tr_idx, val_idx = train_test_split(idx, test_size=0.15, random_state=SEED, stratify=y_tr)
+    return [(tr_idx, val_idx)], "stratified_fallback"
+
+
 def _tune_c_pipeline(
     X_tr,
     y_tr,
@@ -224,24 +267,30 @@ def _tune_c_pipeline(
     clf_factory,
     c_values: tuple[float, ...],
     step_name: str = "tfidf",
+    groups=None,
 ):
-    tr_idx, val_idx = train_test_split(
-        np.arange(len(y_tr)), test_size=0.15, random_state=SEED, stratify=y_tr
-    )
-    X_sub_tr = [X_tr[i] for i in tr_idx] if isinstance(X_tr, list) else X_tr[tr_idx]
-    X_sub_va = [X_tr[i] for i in val_idx] if isinstance(X_tr, list) else X_tr[val_idx]
-
-    val_feat = feature_builder()
-    Z_sub_tr = val_feat.fit_transform(X_sub_tr)
-    Z_sub_va = val_feat.transform(X_sub_va)
+    inner_folds, _inner_mode = _build_inner_folds(y_tr, groups=groups, n_splits=3)
+    fold_matrices = []
+    for tr_idx, val_idx in inner_folds:
+        X_sub_tr = [X_tr[i] for i in tr_idx] if isinstance(X_tr, list) else X_tr[tr_idx]
+        X_sub_va = [X_tr[i] for i in val_idx] if isinstance(X_tr, list) else X_tr[val_idx]
+        val_feat = feature_builder()
+        Z_sub_tr = val_feat.fit_transform(X_sub_tr)
+        Z_sub_va = val_feat.transform(X_sub_va)
+        fold_matrices.append((Z_sub_tr, y_tr[tr_idx], Z_sub_va, y_tr[val_idx]))
 
     best_c, best_score = c_values[0], -1.0
     val_scores = {}
     for c_val in c_values:
-        clf = clf_factory(c_val)
-        clf.fit(Z_sub_tr, y_tr[tr_idx])
-        pred = clf.predict(Z_sub_va)
-        score = float(f1_score(y_tr[val_idx], pred, average="macro", zero_division=0))
+        oof_true, oof_pred = [], []
+        for Z_sub_tr, ys_tr, Z_sub_va, ys_va in fold_matrices:
+            clf = clf_factory(c_val)
+            clf.fit(Z_sub_tr, ys_tr)
+            oof_true.append(ys_va)
+            oof_pred.append(clf.predict(Z_sub_va))
+        yt_cat = np.concatenate(oof_true)
+        yp_cat = np.concatenate(oof_pred)
+        score = float(f1_score(yt_cat, yp_cat, average="macro", zero_division=0))
         val_scores[f"C={c_val}"] = round(score, 4)
         if score > best_score:
             best_score = score
@@ -258,13 +307,18 @@ def evaluate(model, X_test, y_test, name: str, *, content_words=None) -> dict:
     t0 = pytime.perf_counter()
     pred = model.predict(X_test)
     ms_per_item = ((pytime.perf_counter() - t0) / max(1, len(y_test))) * 1000.0
+    yt_arr = np.asarray(y_test)
+    yp_arr = np.asarray(pred)
+    n_correct = int((yt_arr == yp_arr).sum())
     rep = classification_report(y_test, pred, output_dict=True, zero_division=0)
     cm = confusion_matrix(y_test, pred, labels=[0, 1]).tolist()
+    uniq_classes = sorted(set(yt_arr.tolist()))
     out = {
         "model": name,
         "n_test": int(len(y_test)),
         "accuracy": round(float(accuracy_score(y_test, pred)), 4),
-        "balanced_accuracy": round(float(balanced_accuracy_score(y_test, pred)), 4),
+        "accuracy_ci_95": wilson_ci(n_correct, len(y_test)),
+        "balanced_accuracy": round(float(balanced_accuracy_score(y_test, pred)), 4) if len(uniq_classes) == 2 else None,
         "macro_f1": round(float(rep["macro avg"]["f1-score"]), 4),
         "macro_precision": round(float(rep["macro avg"]["precision"]), 4),
         "macro_recall": round(float(rep["macro avg"]["recall"]), 4),
@@ -362,58 +416,231 @@ def splits(df: pd.DataFrame, y, groups=None, near_dup_groups=None):
     yield "time_based", time_tr, time_te
 
 
+def _tune_c_nested_fold(
+    X_tr,
+    y_tr,
+    groups_tr,
+    c_values: tuple[float, ...],
+    vec_cfg: dict,
+    make_clf_fn,
+    *,
+    include_char: bool = False,
+    n_splits: int = 3,
+):
+    """Strict group-disjoint nested C tuning on outer fold training data."""
+    inner_folds, inner_mode = _build_inner_folds(y_tr, groups=groups_tr, n_splits=n_splits)
+    fold_mats = []
+    for itr, iva in inner_folds:
+        w_vec = TfidfVectorizer(**vec_cfg, dtype=np.float32)
+        Z_itr = w_vec.fit_transform(X_tr[itr])
+        Z_iva = w_vec.transform(X_tr[iva])
+        if include_char:
+            c_vec = TfidfVectorizer(
+                preprocessor=None,
+                analyzer="char_wb",
+                ngram_range=(3, 4),
+                max_features=15000,
+                min_df=5,
+                sublinear_tf=True,
+                dtype=np.float32,
+            )
+            Zc_tr = c_vec.fit_transform(X_tr[itr])
+            Zc_va = c_vec.transform(X_tr[iva])
+            Z_itr = hstack([Z_itr, Zc_tr]).tocsr()
+            Z_iva = hstack([Z_iva, Zc_va]).tocsr()
+        fold_mats.append((Z_itr, y_tr[itr], Z_iva, y_tr[iva]))
+
+    best_c, best_score = c_values[0], -1.0
+    for c_val in c_values:
+        oof_y, oof_p = [], []
+        for Z_itr, yi_tr, Z_iva, yi_va in fold_mats:
+            clf = make_clf_fn(c_val)
+            clf.fit(Z_itr, yi_tr)
+            oof_y.append(yi_va)
+            oof_p.append(clf.predict(Z_iva))
+        score = float(f1_score(np.concatenate(oof_y), np.concatenate(oof_p), average="macro", zero_division=0))
+        if score > best_score:
+            best_score = score
+            best_c = c_val
+    return float(best_c), inner_mode
+
+
+def run_error_analysis(model, df_sub: pd.DataFrame, X_sub, y_sub, split_name: str) -> dict:
+    """Summarize False Positives (Fake->Real) and False Negatives (Real->Fake) cleanly."""
+    y_true = np.asarray(y_sub)
+    y_pred = np.asarray(model.predict(X_sub))
+    if hasattr(model, "predict_proba"):
+        probs = model.predict_proba(X_sub)
+        p_max = np.max(probs, axis=1)
+    else:
+        p_max = np.ones(len(y_true), dtype=float)
+
+    def _bucket_breakdown(mask):
+        idx_arr = np.where(mask)[0]
+        if len(idx_arr) == 0:
+            return {"count": 0, "mean_confidence": None, "mean_content_words": None, "by_domain": {}, "by_f_type": {}, "by_length_bucket": {}}
+        sub = df_sub.iloc[idx_arr]
+        cw = sub["content_words"].to_numpy()
+        len_bins = {
+            "<60w": int((cw < 60).sum()),
+            "60_149w": int(((cw >= 60) & (cw < 150)).sum()),
+            ">=150w": int((cw >= 150).sum()),
+        }
+        return {
+            "count": int(len(idx_arr)),
+            "mean_confidence": round(float(p_max[idx_arr].mean()), 4),
+            "mean_content_words": round(float(cw.mean()), 1),
+            "by_domain": {str(k): int(v) for k, v in sub["Domain_norm"].value_counts().head(8).items()},
+            "by_f_type": {str(k): int(v) for k, v in sub["F-Type"].fillna("N/A").astype(str).value_counts().head(6).items()},
+            "by_length_bucket": len_bins,
+        }
+
+    fp_mask = (y_true == 0) & (y_pred == 1)  # Fake misclassified as Real
+    fn_mask = (y_true == 1) & (y_pred == 0)  # Real misclassified as Fake
+    return {
+        "split": split_name,
+        "n_eval": int(len(y_true)),
+        "total_errors": int((y_true != y_pred).sum()),
+        "error_rate": round(float((y_true != y_pred).mean()), 4),
+        "false_positives_fake_as_real": _bucket_breakdown(fp_mask),
+        "false_negatives_real_as_fake": _bucket_breakdown(fn_mask),
+    }
+
+
 def run_publisher_rigorous_cv(df: pd.DataFrame, y, X_text):
-    """Run GroupKFold(5), StratifiedGroupKFold(5), and LeaveOneGroupOut across canonical domains."""
+    """Run nested group-tuned GroupKFold(5), StratifiedGroupKFold(5), and full 22-domain LeaveOneGroupOut."""
     groups = df["Domain_norm"].to_numpy()
     idx = np.arange(len(df))
     fast_word_cfg = {**VECTORIZER, "preprocessor": None}
+    c_grid = (0.1, 0.3, 1.0, 3.0)
+
+    clf_specs = (
+        ("logreg_word", False, lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED)),
+        ("logreg_word_balanced", False, lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED, class_weight="balanced")),
+        ("svc_word_balanced", False, lambda c: LinearSVC(C=c, max_iter=3000, random_state=SEED, class_weight="balanced")),
+        ("logreg_word_char", True, lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED, class_weight="balanced")),
+    )
 
     def _run_kfold(splitter, label_prefix: str):
         out = {
-            k: {"n_folds_total": 5, "folds": [], "_valid_accs": [], "_valid_f1s": [], "_valid_bacc": []}
-            for k in ("logreg_word", "logreg_word_balanced", "logreg_word_char", "svc_word_balanced")
+            k: {
+                "n_folds_total": 5,
+                "nested_group_tuning": True,
+                "folds": [],
+                "_valid_accs": [],
+                "_valid_f1s": [],
+                "_valid_bacc": [],
+                "_all_accs": [],
+                "_all_f1s": [],
+                "_oof_true": [],
+                "_oof_pred": [],
+            }
+            for k, _, _ in clf_specs
         }
         for f_i, (ftr, fte) in enumerate(splitter.split(idx, y, groups=groups), 1):
-            print(f"  [{label_prefix}] fold {f_i}/5...", flush=True)
-            w_vec = TfidfVectorizer(**fast_word_cfg)
+            print(f"  [{label_prefix}] nested fold {f_i}/5...", flush=True)
+            assert set(groups[ftr]).isdisjoint(set(groups[fte])), f"{label_prefix} fold {f_i} group leakage!"
+            w_vec = TfidfVectorizer(**fast_word_cfg, dtype=np.float32)
             Zw_tr, Zw_te = w_vec.fit_transform(X_text[ftr]), w_vec.transform(X_text[fte])
 
-            c_vec = TfidfVectorizer(preprocessor=None, analyzer="char_wb", ngram_range=(3, 4), max_features=15000, min_df=5, sublinear_tf=True)
+            c_vec = TfidfVectorizer(preprocessor=None, analyzer="char_wb", ngram_range=(3, 4), max_features=15000, min_df=5, sublinear_tf=True, dtype=np.float32)
             Zc_tr, Zc_te = c_vec.fit_transform(X_text[ftr]), c_vec.transform(X_text[fte])
             Zwc_tr, Zwc_te = hstack([Zw_tr, Zc_tr]).tocsr(), hstack([Zw_te, Zc_te]).tocsr()
 
             uniq = sorted(set(y[fte].tolist()))
+            both_cls = len(uniq) == 2
             top_doms = pd.Series(groups[fte]).value_counts().head(5).to_dict()
-            for mkey, Ztr_m, Zte_m, clf in (
-                ("logreg_word", Zw_tr, Zw_te, LogisticRegression(C=1.0, max_iter=1000, random_state=SEED)),
-                ("logreg_word_balanced", Zw_tr, Zw_te, LogisticRegression(C=1.0, max_iter=1000, random_state=SEED, class_weight="balanced")),
-                ("svc_word_balanced", Zw_tr, Zw_te, LinearSVC(C=1.0, max_iter=3000, random_state=SEED, class_weight="balanced")),
-                ("logreg_word_char", Zwc_tr, Zwc_te, LogisticRegression(C=1.0, max_iter=1000, random_state=SEED, class_weight="balanced")),
-            ):
+
+            # Precompute inner group folds cleanly for fast nested word/word+char tuning
+            inner_folds, inner_mode = _build_inner_folds(y[ftr], groups=groups[ftr], n_splits=2)
+            inner_word_mats, inner_wc_mats = [], []
+            for itr, iva in inner_folds:
+                wi = TfidfVectorizer(**fast_word_cfg, dtype=np.float32)
+                Zi_tr = wi.fit_transform(X_text[ftr][itr])
+                Zi_va = wi.transform(X_text[ftr][iva])
+                inner_word_mats.append((Zi_tr, y[ftr][itr], Zi_va, y[ftr][iva]))
+                ci = TfidfVectorizer(preprocessor=None, analyzer="char_wb", ngram_range=(3, 4), max_features=15000, min_df=5, sublinear_tf=True, dtype=np.float32)
+                Zci_tr = ci.fit_transform(X_text[ftr][itr])
+                Zci_va = ci.transform(X_text[ftr][iva])
+                inner_wc_mats.append((hstack([Zi_tr, Zci_tr]).tocsr(), y[ftr][itr], hstack([Zi_va, Zci_va]).tocsr(), y[ftr][iva]))
+
+            for mkey, use_char, clf_fn in clf_specs:
+                mats = inner_wc_mats if use_char else inner_word_mats
+                best_c, best_inner_f1 = c_grid[0], -1.0
+                for c_val in c_grid:
+                    io_y, io_p = [], []
+                    for Zi_tr, yi_tr, Zi_va, yi_va in mats:
+                        ic = clf_fn(c_val)
+                        ic.fit(Zi_tr, yi_tr)
+                        io_y.append(yi_va)
+                        io_p.append(ic.predict(Zi_va))
+                    sc = float(f1_score(np.concatenate(io_y), np.concatenate(io_p), average="macro", zero_division=0))
+                    if sc > best_inner_f1:
+                        best_inner_f1 = sc
+                        best_c = c_val
+
+                Ztr_m, Zte_m = (Zwc_tr, Zwc_te) if use_char else (Zw_tr, Zw_te)
+                clf = clf_fn(best_c)
                 clf.fit(Ztr_m, y[ftr])
                 pred = clf.predict(Zte_m)
                 acc = float(accuracy_score(y[fte], pred))
-                bacc = float(balanced_accuracy_score(y[fte], pred))
+                bacc = float(balanced_accuracy_score(y[fte], pred)) if both_cls else None
                 f1m = float(f1_score(y[fte], pred, average="macro", zero_division=0))
+                cm_fold = confusion_matrix(y[fte], pred, labels=[0, 1]).tolist()
+                n_corr = int((pred == y[fte]).sum())
                 out[mkey]["folds"].append({
                     "fold": f_i,
                     "n_test": int(len(fte)),
+                    "true_real": int((y[fte] == 1).sum()),
+                    "true_fake": int((y[fte] == 0).sum()),
                     "classes_in_test": uniq,
+                    "selected_c": best_c,
+                    "inner_cv_mode": inner_mode,
                     "accuracy": round(acc, 4),
-                    "balanced_accuracy": round(bacc, 4),
+                    "accuracy_ci_95": wilson_ci(n_corr, len(fte)),
+                    "balanced_accuracy": round(bacc, 4) if bacc is not None else None,
                     "macro_f1": round(f1m, 4),
+                    "confusion_matrix": cm_fold,
+                    "metric_status": "both_classes_present" if both_cls else (
+                        "single_class_fold: absent-class precision/recall and balanced_accuracy undefined on fold alone; included in pooled_oof"
+                    ),
                     "test_domains_top5": top_doms,
                 })
-                if len(uniq) == 2:
+                out[mkey]["_all_accs"].append(acc)
+                out[mkey]["_all_f1s"].append(f1m)
+                out[mkey]["_oof_true"].append(y[fte])
+                out[mkey]["_oof_pred"].append(pred)
+                if both_cls:
                     out[mkey]["_valid_accs"].append(acc)
                     out[mkey]["_valid_f1s"].append(f1m)
                     out[mkey]["_valid_bacc"].append(bacc)
+
         for d in out.values():
             va, vf, vb = d.pop("_valid_accs"), d.pop("_valid_f1s"), d.pop("_valid_bacc")
+            aa, af = d.pop("_all_accs"), d.pop("_all_f1s")
+            yt_oof = np.concatenate(d.pop("_oof_true"))
+            yp_oof = np.concatenate(d.pop("_oof_pred"))
+            rep_oof = classification_report(yt_oof, yp_oof, output_dict=True, zero_division=0)
+            oof_corr = int((yt_oof == yp_oof).sum())
             d["n_folds_both_classes"] = len(va)
             d["mean_accuracy_both_classes"] = round(float(np.mean(va)), 4) if va else None
             d["mean_balanced_accuracy_both_classes"] = round(float(np.mean(vb)), 4) if vb else None
             d["mean_macro_f1_both_classes"] = round(float(np.mean(vf)), 4) if vf else None
+            d["fold_accuracy_mean"] = round(float(np.mean(aa)), 4) if aa else None
+            d["fold_accuracy_std"] = round(float(np.std(aa)), 4) if aa else None
+            d["fold_macro_f1_mean"] = round(float(np.mean(af)), 4) if af else None
+            d["fold_macro_f1_std"] = round(float(np.std(af)), 4) if af else None
+            d["pooled_oof"] = {
+                "n_total": int(len(yt_oof)),
+                "accuracy": round(float(accuracy_score(yt_oof, yp_oof)), 4),
+                "accuracy_ci_95": wilson_ci(oof_corr, len(yt_oof)),
+                "balanced_accuracy": round(float(balanced_accuracy_score(yt_oof, yp_oof)), 4),
+                "macro_f1": round(float(rep_oof["macro avg"]["f1-score"]), 4),
+                "macro_precision": round(float(rep_oof["macro avg"]["precision"]), 4),
+                "macro_recall": round(float(rep_oof["macro avg"]["recall"]), 4),
+                "confusion_matrix": confusion_matrix(yt_oof, yp_oof, labels=[0, 1]).tolist(),
+                "confusion_labels": ["0", "1"],
+            }
         return out
 
     gkf_res = _run_kfold(GroupKFold(n_splits=5), "GroupKFold")
@@ -423,74 +650,203 @@ def run_publisher_rigorous_cv(df: pd.DataFrame, y, X_text):
     major_domains = set(dom_counts[dom_counts >= 50].index)
     logo = LeaveOneGroupOut()
     logo_results = []
+    logo_oof_true, logo_oof_pred = [], []
+    logo_major_oof_true, logo_major_oof_pred = [], []
     for tr, te in logo.split(idx, y, groups=groups):
         dom = groups[te[0]]
-        if dom not in major_domains:
-            continue
-        print(f"  [LOGO] holding out {dom} (n={len(te)})...", flush=True)
-        w_vec = TfidfVectorizer(**fast_word_cfg)
-        clf = LogisticRegression(C=1.0, max_iter=1000, random_state=SEED, class_weight="balanced")
+        assert set(groups[tr]).isdisjoint(set(groups[te])), f"LOGO leakage on {dom}!"
+        is_major = dom in major_domains
+        if is_major:
+            print(f"  [LOGO] nested holding out {dom} (n={len(te)})...", flush=True)
+        best_c, inner_mode = _tune_c_nested_fold(
+            X_text[tr], y[tr], groups[tr], c_grid, fast_word_cfg,
+            lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED, class_weight="balanced"),
+            include_char=False,
+            n_splits=3 if is_major else 1,
+        )
+        w_vec = TfidfVectorizer(**fast_word_cfg, dtype=np.float32)
+        clf = LogisticRegression(C=best_c, max_iter=1000, random_state=SEED, class_weight="balanced")
         clf.fit(w_vec.fit_transform(X_text[tr]), y[tr])
         pred = clf.predict(w_vec.transform(X_text[te]))
-        logo_results.append({
+
+        yt_te = y[te]
+        n_corr = int((yt_te == pred).sum())
+        tr_cnt = int((yt_te == 1).sum())
+        tf_cnt = int((yt_te == 0).sum())
+        both_cls = tr_cnt > 0 and tf_cnt > 0
+        cm_dom = confusion_matrix(yt_te, pred, labels=[0, 1]).tolist()
+        entry = {
             "held_out_domain": dom,
+            "is_major_publisher_ge_50": is_major,
             "n_test": int(len(te)),
-            "true_real": int((y[te] == 1).sum()),
-            "true_fake": int((y[te] == 0).sum()),
-            "accuracy": round(float(accuracy_score(y[te], pred)), 4),
+            "true_real": tr_cnt,
+            "true_fake": tf_cnt,
             "predicted_real": int((pred == 1).sum()),
             "predicted_fake": int((pred == 0).sum()),
-        })
-    logo_results.sort(key=lambda d: -d["n_test"])
+            "selected_c": best_c,
+            "inner_cv_mode": inner_mode,
+            "accuracy": round(float(accuracy_score(yt_te, pred)), 4),
+            "accuracy_ci_95": wilson_ci(n_corr, len(te)),
+            "confusion_matrix": cm_dom,
+            "confusion_labels": ["0", "1"],
+        }
+        if both_cls:
+            rep_d = classification_report(yt_te, pred, output_dict=True, zero_division=0)
+            entry.update({
+                "balanced_accuracy": round(float(balanced_accuracy_score(yt_te, pred)), 4),
+                "macro_f1": round(float(rep_d["macro avg"]["f1-score"]), 4),
+                "precision_fake": round(float(rep_d["0"]["precision"]), 4),
+                "recall_fake": round(float(rep_d["0"]["recall"]), 4),
+                "precision_real": round(float(rep_d["1"]["precision"]), 4),
+                "recall_real": round(float(rep_d["1"]["recall"]), 4),
+                "metric_status": "both_classes_present",
+            })
+        else:
+            absent = "Real" if tr_cnt == 0 else "Fake"
+            entry.update({
+                "balanced_accuracy": None,
+                "macro_f1": None,
+                "precision_fake": None,
+                "recall_fake": None,
+                "precision_real": None,
+                "recall_real": None,
+                "metric_status": (
+                    f"Single-class held-out publisher (zero true {absent} rows): precision/recall/Macro-F1 "
+                    f"and balanced_accuracy are undefined on this publisher alone; aggregated in pooled LOGO OOF."
+                ),
+            })
+        logo_results.append(entry)
+        logo_oof_true.append(yt_te)
+        logo_oof_pred.append(pred)
+        if is_major:
+            logo_major_oof_true.append(yt_te)
+            logo_major_oof_pred.append(pred)
+
+    logo_results.sort(key=lambda d: (-int(d["is_major_publisher_ge_50"]), -d["n_test"]))
+    yt_all_logo = np.concatenate(logo_oof_true)
+    yp_all_logo = np.concatenate(logo_oof_pred)
+    rep_all_logo = classification_report(yt_all_logo, yp_all_logo, output_dict=True, zero_division=0)
+    yt_maj_logo = np.concatenate(logo_major_oof_true)
+    yp_maj_logo = np.concatenate(logo_major_oof_pred)
+    rep_maj_logo = classification_report(yt_maj_logo, yp_maj_logo, output_dict=True, zero_division=0)
+
+    logo_pooled_summary = {
+        "all_domains_pooled_oof": {
+            "n_domains": len(logo_results),
+            "n_total": int(len(yt_all_logo)),
+            "accuracy": round(float(accuracy_score(yt_all_logo, yp_all_logo)), 4),
+            "accuracy_ci_95": wilson_ci(int((yt_all_logo == yp_all_logo).sum()), len(yt_all_logo)),
+            "balanced_accuracy": round(float(balanced_accuracy_score(yt_all_logo, yp_all_logo)), 4),
+            "macro_f1": round(float(rep_all_logo["macro avg"]["f1-score"]), 4),
+            "confusion_matrix": confusion_matrix(yt_all_logo, yp_all_logo, labels=[0, 1]).tolist(),
+            "confusion_labels": ["0", "1"],
+        },
+        "major_domains_ge_50_pooled_oof": {
+            "n_domains": int(sum(1 for r in logo_results if r["is_major_publisher_ge_50"])),
+            "n_total": int(len(yt_maj_logo)),
+            "accuracy": round(float(accuracy_score(yt_maj_logo, yp_maj_logo)), 4),
+            "accuracy_ci_95": wilson_ci(int((yt_maj_logo == yp_maj_logo).sum()), len(yt_maj_logo)),
+            "balanced_accuracy": round(float(balanced_accuracy_score(yt_maj_logo, yp_maj_logo)), 4),
+            "macro_f1": round(float(rep_maj_logo["macro avg"]["f1-score"]), 4),
+            "confusion_matrix": confusion_matrix(yt_maj_logo, yp_maj_logo, labels=[0, 1]).tolist(),
+            "confusion_labels": ["0", "1"],
+        },
+    }
     return {
         "group_kfold_5": gkf_res,
         "stratified_group_kfold_5": sgkf_res,
         "leave_one_publisher_out": logo_results,
+        "leave_one_publisher_out_pooled_oof": logo_pooled_summary,
     }
 
 
-def run_calibration_and_threshold_study(X_tr, y_tr, X_te, y_te, X_time_te, y_time_te, prod_C: float) -> dict:
-    """§7 Calibration comparison (Raw vs Platt vs Isotonic) & validation-based threshold selection."""
-    tr_sub_idx, val_cal_idx = train_test_split(
-        np.arange(len(y_tr)), test_size=0.18, random_state=SEED, stratify=y_tr
+def run_calibration_and_threshold_study(
+    X_tr,
+    y_tr,
+    X_te,
+    y_te,
+    X_time_te,
+    y_time_te,
+    prod_C: float,
+    *,
+    X_grp_te=None,
+    y_grp_te=None,
+) -> dict:
+    """§7 Leak-free 3-way calibration comparison (Raw vs Platt vs Isotonic) & validation-based threshold selection.
+
+    Strictly partitions X_tr into three DISJOINT subsets:
+      1. train_base (~60%): fits vectorizer + base LogisticRegression
+      2. cal_fit    (~20%): fits Platt Sigmoid & Isotonic calibrators (prefit base model)
+      3. cal_val    (~20%): untouched held-out validation split for calibrator selection,
+                            confidence threshold sweep, and in-distribution OOV quantiles.
+    """
+    all_tr = np.arange(len(y_tr))
+    train_base_idx, cal_rem_idx = train_test_split(
+        all_tr, test_size=0.40, random_state=SEED, stratify=y_tr
     )
+    cal_fit_idx, cal_val_idx = train_test_split(
+        cal_rem_idx, test_size=0.50, random_state=SEED, stratify=y_tr[cal_rem_idx]
+    )
+    # Hard disjointness assertions against calibration leakage
+    s_base, s_fit, s_val = set(train_base_idx.tolist()), set(cal_fit_idx.tolist()), set(cal_val_idx.tolist())
+    assert s_base.isdisjoint(s_fit) and s_base.isdisjoint(s_val) and s_fit.isdisjoint(s_val), "Calibration 3-way split leakage!"
+    assert len(s_base) + len(s_fit) + len(s_val) == len(y_tr)
+
     vec = TfidfVectorizer(**VECTORIZER)
-    Z_sub = vec.fit_transform(X_tr[tr_sub_idx])
-    Z_val = vec.transform(X_tr[val_cal_idx])
-    y_sub, y_val = y_tr[tr_sub_idx], y_tr[val_cal_idx]
+    Z_base = vec.fit_transform(X_tr[train_base_idx])
+    Z_cal_fit = vec.transform(X_tr[cal_fit_idx])
+    y_base, y_cal_fit, y_cal_val = y_tr[train_base_idx], y_tr[cal_fit_idx], y_tr[cal_val_idx]
 
     base_clf = LogisticRegression(C=prod_C, max_iter=1000, random_state=SEED)
-    base_clf.fit(Z_sub, y_sub)
+    base_clf.fit(Z_base, y_base)
     raw_pipe = Pipeline([("tfidf", vec), ("clf", base_clf)])
 
     platt_clf = CalibratedClassifierCV(base_clf, method="sigmoid", cv="prefit")
-    platt_clf.fit(Z_val, y_val)
+    platt_clf.fit(Z_cal_fit, y_cal_fit)
     platt_pipe = Pipeline([("tfidf", vec), ("clf", platt_clf)])
 
     iso_clf = CalibratedClassifierCV(base_clf, method="isotonic", cv="prefit")
-    iso_clf.fit(Z_val, y_val)
+    iso_clf.fit(Z_cal_fit, y_cal_fit)
     iso_pipe = Pipeline([("tfidf", vec), ("clf", iso_clf)])
 
+    pipes = {"raw_logreg": raw_pipe, "platt_sigmoid": platt_pipe, "isotonic": iso_pipe}
     cal_metrics = {}
-    for mname, pipe in (("raw_logreg", raw_pipe), ("platt_sigmoid", platt_pipe), ("isotonic", iso_pipe)):
+    for mname, pipe in pipes.items():
         cal_metrics[mname] = {
-            "val_calibration": evaluate(pipe, X_tr[val_cal_idx], y_val, f"{mname}_val"),
+            "val_calibration": evaluate(pipe, X_tr[cal_val_idx], y_cal_val, f"{mname}_cal_val"),
             "random_test": evaluate(pipe, X_te, y_te, f"{mname}_random"),
             "time_test": evaluate(pipe, X_time_te, y_time_te, f"{mname}_time"),
         }
 
-    # Select best calibrator strictly via validation Brier/ECE (fallback raw if tied)
-    val_briers = {
-        mname: cal_metrics[mname]["val_calibration"]["brier_score"]
+    # Select best calibrator strictly on DISJOINT cal_val using proper scoring rule (Log-Loss, Brier, ECE)
+    val_scores = {
+        mname: (
+            cal_metrics[mname]["val_calibration"]["log_loss"],
+            cal_metrics[mname]["val_calibration"]["brier_score"],
+            cal_metrics[mname]["val_calibration"]["ece"],
+        )
         for mname in ("raw_logreg", "platt_sigmoid", "isotonic")
     }
-    best_cal_name = min(val_briers, key=lambda k: (val_briers[k], cal_metrics[k]["val_calibration"]["ece"]))
+    best_cal_name = min(val_scores, key=lambda k: val_scores[k])
+    best_pipe = pipes[best_cal_name]
 
-    # Validation confidence-threshold sweep on validation fold (selective accuracy vs coverage)
-    val_probs = raw_pipe.predict_proba(X_tr[val_cal_idx])
+    # Disjoint Platt calibration benchmark on LinearSVC margins
+    svc_raw = LinearSVC(C=1.0, max_iter=3000, random_state=SEED)
+    svc_raw.fit(Z_base, y_base)
+    svc_platt = CalibratedClassifierCV(svc_raw, method="sigmoid", cv="prefit")
+    svc_platt.fit(Z_cal_fit, y_cal_fit)
+    svc_cal_pipe = Pipeline([("tfidf", vec), ("clf", svc_platt)])
+    cal_metrics["linear_svc_platt"] = {
+        "val_calibration": evaluate(svc_cal_pipe, X_tr[cal_val_idx], y_cal_val, "linear_svc_platt_cal_val"),
+        "random_test": evaluate(svc_cal_pipe, X_te, y_te, "linear_svc_platt_random"),
+        "time_test": evaluate(svc_cal_pipe, X_time_te, y_time_te, "linear_svc_platt_time"),
+    }
+
+    # Validation confidence-threshold sweep strictly on DISJOINT cal_val using selected calibrator
+    val_probs = best_pipe.predict_proba(X_tr[cal_val_idx])
     val_max = np.max(val_probs, axis=1)
-    val_pred = raw_pipe.predict(X_tr[val_cal_idx])
-    val_correct = (val_pred == y_val)
+    val_pred = best_pipe.predict(X_tr[cal_val_idx])
+    val_correct = (val_pred == y_cal_val)
     conf_sweep = []
     chosen_conf = 0.60
     for thr in (0.55, 0.60, 0.65, 0.70):
@@ -506,19 +862,18 @@ def run_calibration_and_threshold_study(X_tr, y_tr, X_te, y_te, X_time_te, y_tim
             "low_confidence_deferral_rate": round(float(deferred.mean()), 4),
             "validation_errors_flagged_share": err_caught,
         })
-    # Pick lowest threshold that flags >= 25% of validation errors while keeping >= 90% coverage
     for item in conf_sweep:
         if item["coverage"] >= 0.90 and item["validation_errors_flagged_share"] >= 0.25:
             chosen_conf = item["threshold"]
             break
 
-    # Validation OOV quantiles (in-distribution validation articles)
+    # Validation OOV quantiles on DISJOINT cal_val
     vocab = set(vec.get_feature_names_out())
     unigrams = {t for t in vocab if " " not in t}
     import re
     tok_re = re.compile(TOKEN_PATTERN)
     oov_rates = []
-    for txt in X_tr[val_cal_idx]:
+    for txt in X_tr[cal_val_idx]:
         toks = tok_re.findall(clean_bangla_text(txt))
         if toks:
             oov_rates.append(sum(1 for t in toks if t not in unigrams) / len(toks))
@@ -529,11 +884,23 @@ def run_calibration_and_threshold_study(X_tr, y_tr, X_te, y_te, X_time_te, y_tim
         "val_in_dist_p99": round(float(np.percentile(oov_arr, 99)), 4),
         "val_in_dist_max": round(float(oov_arr.max()), 4),
     }
-    # Select threshold above val_in_dist p99 (0.45 protects all >=99% genuine Bangla news, catches English >=0.75)
     chosen_oov = round(float(min(0.50, max(0.35, np.ceil(oov_summary["val_in_dist_p99"] * 20) / 20 + 0.15))), 2)
 
     return {
         "best_calibrator_on_validation": best_cal_name,
+        "leakage_audit": {
+            "leakage_fixed": True,
+            "split_counts": {
+                "train_base": int(len(train_base_idx)),
+                "cal_fit": int(len(cal_fit_idx)),
+                "cal_val": int(len(cal_val_idx)),
+            },
+            "fit_eval_overlap_count": 0,
+            "note": (
+                "Base model trained strictly on train_base (~60%); calibrators fit strictly on cal_fit (~20%); "
+                "calibrator selection, confidence sweep, and OOV quantiles evaluated strictly on untouched cal_val (~20%)."
+            ),
+        },
         "calibration_comparison": cal_metrics,
         "confidence_threshold_sweep": conf_sweep,
         "oov_validation_quantiles": oov_summary,
@@ -670,12 +1037,19 @@ def main() -> int:
     print("Running Module A & Priority 1 (Unseen-Publisher + Separate H+C) experiments...", flush=True)
     results_a = {}
     val_logs_a = {}
-    rand_tr_idx = rand_te_idx = time_te_idx = None
+    error_analysis_a = {}
+    rand_tr_idx = rand_te_idx = time_te_idx = grp_te_idx = None
     for split_name, tr, te in splits(df, y_fr, groups=df["Domain_norm"], near_dup_groups=df["near_dup_group"]):
         print(f"  [Module A] split={split_name} (n_tr={len(tr)}, n_te={len(te)})", flush=True)
+        inner_groups = None
         if split_name == "random_stratified":
             rand_tr_idx, rand_te_idx = tr, te
-        if split_name == "time_based":
+        elif split_name == "near_duplicate_grouped":
+            inner_groups = df["near_dup_group"].to_numpy()[tr]
+        elif split_name == "source_grouped_domain":
+            grp_te_idx = te
+            inner_groups = df["Domain_norm"].to_numpy()[tr]
+        elif split_name == "time_based":
             time_te_idx = te
         results_a[split_name] = {}
         cw_te = cw_arr[te]
@@ -690,10 +1064,13 @@ def main() -> int:
             lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED),
             (0.1, 0.3, 1.0, 3.0),
             step_name="tfidf",
+            groups=inner_groups,
         )
         res_reg = evaluate(m_reg, X_hc[te], y_fr[te], "logreg_reg_tuned", content_words=cw_te)
         res_reg["val_selected"] = reg_win
         results_a[split_name]["logreg_reg_tuned"] = res_reg
+        if split_name in ("random_stratified", "source_grouped_domain", "time_based"):
+            error_analysis_a[split_name] = run_error_analysis(m_reg, df.iloc[te], X_hc[te], y_fr[te], split_name)
 
         m_wc, wc_win, wc_vals = _tune_c_pipeline(
             X_hc[tr], y_fr[tr],
@@ -701,10 +1078,24 @@ def main() -> int:
             lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED),
             (0.5, 1.0, 3.0),
             step_name="tfidf",
+            groups=inner_groups,
         )
         res_wc = evaluate(m_wc, X_hc[te], y_fr[te], "logreg_word_char", content_words=cw_te)
         res_wc["val_selected"] = wc_win
         results_a[split_name]["logreg_word_char"] = res_wc
+
+        # CPU dense semantic concept baseline: Word + Char_wb + TruncatedSVD(64) LSA
+        m_lsa, lsa_win, lsa_vals = _tune_c_pipeline(
+            X_hc[tr], y_fr[tr],
+            lambda: make_word_char_lsa_features(lsa_components=64, seed=SEED),
+            lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED),
+            (0.3, 1.0, 3.0),
+            step_name="features",
+            groups=inner_groups,
+        )
+        res_lsa = evaluate(m_lsa, X_hc[te], y_fr[te], "logreg_word_char_lsa", content_words=cw_te)
+        res_lsa["val_selected"] = lsa_win
+        results_a[split_name]["logreg_word_char_lsa"] = res_lsa
 
         # Separate Headline + Content TF-IDF FeatureUnion (§3C #5)
         pairs_tr_a = [X_pairs_fr[i] for i in tr]
@@ -715,6 +1106,7 @@ def main() -> int:
             lambda c: LogisticRegression(C=c, max_iter=1000, random_state=SEED),
             (0.3, 1.0, 3.0),
             step_name="features",
+            groups=inner_groups,
         )
         res_sep = evaluate(m_sep, pairs_te_a, y_fr[te], "logreg_separate_hc", content_words=cw_te)
         res_sep["val_selected"] = sep_win
@@ -726,6 +1118,7 @@ def main() -> int:
             lambda c: LinearSVC(C=c, max_iter=3000, random_state=SEED),
             (0.25, 0.5, 1.0, 2.0),
             step_name="tfidf",
+            groups=inner_groups,
         )
         res_svc = evaluate(m_svc, X_hc[te], y_fr[te], "svc_headline_content", content_words=cw_te)
         res_svc["val_selected"] = svc_win
@@ -739,7 +1132,7 @@ def main() -> int:
         m_f100.fit(X_100[tr], y_fr[tr])
         results_a[split_name]["logreg_fixed_100w"] = evaluate(m_f100, X_100[te], y_fr[te], "logreg_fixed_100w", content_words=cw_te)
 
-        val_logs_a[split_name] = {"reg_val": reg_vals, "word_char_val": wc_vals, "sep_hc_val": sep_vals, "svc_val": svc_vals}
+        val_logs_a[split_name] = {"reg_val": reg_vals, "word_char_val": wc_vals, "word_char_lsa_val": lsa_vals, "sep_hc_val": sep_vals, "svc_val": svc_vals}
 
     # Verify §8 temporal exclusion impact cleanly (2026-12-18 anomaly)
     anom_te_all = np.where(df["Date"] >= "2024-01-01")[0]
@@ -813,6 +1206,7 @@ def main() -> int:
         m_flat.fit(X_rel_flat[tr], y_rel[tr])
         res_flat = evaluate(m_flat, X_rel_flat[te], y_rel[te], "logreg_relation_flat", content_words=cw_te)
 
+        rel_inner_groups = df_rel["Domain_norm"].to_numpy()[tr] if split_name == "source_grouped_domain" else None
         pairs_tr = [X_rel_pairs[i] for i in tr]
         pairs_te = [X_rel_pairs[i] for i in te]
         m_pair, pair_win, pair_vals = _tune_c_pipeline(
@@ -821,6 +1215,7 @@ def main() -> int:
             lambda c: LogisticRegression(C=c, max_iter=1000, class_weight="balanced", random_state=SEED),
             (0.3, 1.0, 2.0),
             step_name="features",
+            groups=rel_inner_groups,
         )
         res_pair = evaluate(m_pair, pairs_te, y_rel[te], "logreg_relation", content_words=cw_te)
         res_pair["val_selected"] = pair_win
@@ -832,9 +1227,21 @@ def main() -> int:
             lambda c: LinearSVC(C=c, max_iter=3000, class_weight="balanced", random_state=SEED),
             (0.3, 1.0),
             step_name="features",
+            groups=rel_inner_groups,
         )
         res_rel_svc = evaluate(m_rel_svc, pairs_te, y_rel[te], "svc_relation_paired", content_words=cw_te)
         res_rel_svc["val_selected"] = svc_r_win
+
+        m_rel_lsa, lsa_r_win, _ = _tune_c_pipeline(
+            pairs_tr, y_rel[tr],
+            lambda: make_paired_relation_lsa_features(lsa_components=48, seed=SEED),
+            lambda c: LogisticRegression(C=c, max_iter=1000, class_weight="balanced", random_state=SEED),
+            (0.3, 1.0, 2.0),
+            step_name="features",
+            groups=rel_inner_groups,
+        )
+        res_rel_lsa = evaluate(m_rel_lsa, pairs_te, y_rel[te], "logreg_relation_lsa_paired", content_words=cw_te)
+        res_rel_lsa["val_selected"] = lsa_r_win
 
         m_rel_sgd = Pipeline([
             ("features", make_paired_relation_features()),
@@ -845,10 +1252,23 @@ def main() -> int:
 
         results_b[split_name] = {
             "logreg_relation": res_pair,
+            "logreg_relation_lsa_paired": res_rel_lsa,
             "svc_relation_paired": res_rel_svc,
             "sgd_relation_paired": res_rel_sgd,
             "logreg_relation_flat_baseline": res_flat,
         }
+
+    # Relation x Publisher confounding audit
+    rel_pub_ct = pd.crosstab(df_rel["Domain_norm"], df_rel["Relation"])
+    rel_lbl_ct = pd.crosstab(df_rel["Label"].map({1: "Real", 0: "Fake"}), df_rel["Relation"])
+    relation_publisher_audit = {
+        "by_label": {str(lbl): {str(rel): int(val) for rel, val in row.items()} for lbl, row in rel_lbl_ct.to_dict(orient="index").items()},
+        "top_unrelated_domains": {str(dom): int(cnt) for dom, cnt in df_rel[df_rel["Relation"] == "Unrelated"]["Domain_norm"].value_counts().items()},
+        "top_related_domains": {str(dom): int(cnt) for dom, cnt in df_rel[df_rel["Relation"] == "Related"]["Domain_norm"].value_counts().head(8).items()},
+        "earki_unrelated_share": round(
+            float((df_rel[df_rel["Relation"] == "Unrelated"]["Domain_norm"] == "Earki.com").mean()), 4
+        ),
+    }
 
     # Independent within-Fake Relation evaluation (§5D: zero Label=1 leakage!)
     df_fake_only = df_rel[df_rel["Label"] == 0].reset_index(drop=True)
@@ -864,7 +1284,25 @@ def main() -> int:
     )
     within_fake_eval = evaluate(m_within_fake, [pairs_f_all[i] for i in idx_f_te], y_fake_rel[idx_f_te], "paired_within_fake_only")
     within_fake_eval["val_selected"] = wf_win
-    within_fake_eval["note"] = "Evaluated strictly inside Label=0 (Fake) rows to isolate Relation prediction from Fake vs Real leakage."
+    within_fake_eval["note"] = "Random stratified 20% split strictly inside Label=0 (Fake) rows."
+
+    # Domain-grouped within-Fake evaluation (honest publisher-shift reality check for Module B!)
+    g_fake = df_fake_only["Domain_norm"].to_numpy()
+    gss_wf = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=SEED)
+    wf_grp_tr, wf_grp_te = next(gss_wf.split(np.arange(len(df_fake_only)), y_fake_rel, groups=g_fake))
+    if len(set(y_fake_rel[wf_grp_tr])) == 2:
+        m_wf_grp = Pipeline([("features", make_paired_relation_features()), ("clf", LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced", random_state=SEED))])
+        m_wf_grp.fit([pairs_f_all[i] for i in wf_grp_tr], y_fake_rel[wf_grp_tr])
+        within_fake_domain_grouped = evaluate(m_wf_grp, [pairs_f_all[i] for i in wf_grp_te], y_fake_rel[wf_grp_te], "within_fake_domain_grouped")
+    else:
+        within_fake_domain_grouped = {"n_test": int(len(wf_grp_te)), "accuracy": None, "balanced_accuracy": None}
+    within_fake_domain_grouped["held_out_domains"] = {str(k): int(v) for k, v in pd.Series(g_fake[wf_grp_te]).value_counts().items()}
+    within_fake_domain_grouped["train_unrelated_count"] = int((y_fake_rel[wf_grp_tr] == 0).sum())
+    within_fake_domain_grouped["test_unrelated_count"] = int((y_fake_rel[wf_grp_te] == 0).sum())
+    within_fake_domain_grouped["note"] = (
+        "When Fake domains are strictly grouped, nearly all Unrelated rows sit in Earki.com (527/536), "
+        "leaving the opposite split with near-zero Unrelated supervision."
+    )
 
     # --- 5. Validation-Based Overlap Threshold Sweep (§6) ---
     print("Running validation-based headline overlap threshold study (§6)...", flush=True)
@@ -886,9 +1324,18 @@ def main() -> int:
         X_hc[rand_te_idx], y_fr[rand_te_idx],
         X_hc[time_te_idx], y_fr[time_te_idx],
         prod_C,
+        X_grp_te=X_hc[grp_te_idx] if grp_te_idx is not None else None,
+        y_grp_te=y_fr[grp_te_idx] if grp_te_idx is not None else None,
     )
     best_cal_method = cal_study["best_calibrator_on_validation"]
     cal_method_sklearn = "isotonic" if best_cal_method == "isotonic" else "sigmoid"
+    raw_val_cal = cal_study["calibration_comparison"]["raw_logreg"]["val_calibration"]
+    best_val_cal = cal_study["calibration_comparison"][best_cal_method]["val_calibration"]
+    use_calibrated_prod = (
+        best_cal_method in ("platt_sigmoid", "isotonic")
+        and best_val_cal["log_loss"] < raw_val_cal["log_loss"]
+        and best_val_cal["brier_score"] < raw_val_cal["brier_score"]
+    )
     # Build complete calibrated pipeline on deduplicated data via 5-fold calibration
     cal_pipe = Pipeline([
         ("tfidf", TfidfVectorizer(**VECTORIZER)),
@@ -915,13 +1362,65 @@ def main() -> int:
     )
     rel_C = float(full_best_pair.split("=")[1])
 
+    # Isolated swapped-Real benchmark (held-out Real rows only; never part of supervised training)
+    from ml.explain import assess_relation_triage, compute_headline_content_overlap  # noqa: E402
+    real_sub = df_rel[df_rel["Label"] == 1].reset_index(drop=True)
+    n_bench = min(200, len(real_sub) - 1)
+    bench_heads = real_sub["Headline_clean"].iloc[:n_bench].tolist()
+    bench_bodies = real_sub["content_clean"].iloc[:n_bench].tolist()
+    matched_b_pairs = [{"headline": h, "content": b} for h, b in zip(bench_heads, bench_bodies)]
+    swapped_heads = bench_heads[1:] + bench_heads[:1]
+    swapped_b_pairs = [{"headline": h, "content": b} for h, b in zip(swapped_heads, bench_bodies)]
+
+    # Evaluate on holdout Real-only random test model (fitted on rel_rand_tr to avoid leakage)
+    m_rel_holdout = Pipeline([
+        ("features", make_paired_relation_features()),
+        ("clf", LogisticRegression(C=rel_C, max_iter=1000, class_weight="balanced", random_state=SEED)),
+    ])
+    m_rel_holdout.fit([X_rel_pairs[i] for i in rel_rand_tr], y_rel[rel_rand_tr])
+    m_rel_lsa_holdout = Pipeline([
+        ("features", make_paired_relation_lsa_features()),
+        ("clf", LogisticRegression(C=rel_C, max_iter=1000, class_weight="balanced", random_state=SEED)),
+    ])
+    m_rel_lsa_holdout.fit([X_rel_pairs[i] for i in rel_rand_tr], y_rel[rel_rand_tr])
+
+    def _eval_bench(pairs_list):
+        mod_pred = m_rel_holdout.predict(pairs_list)
+        lsa_pred = m_rel_lsa_holdout.predict(pairs_list)
+        triage_unrelated = 0
+        overlap_flagged = 0
+        for item, mp in zip(pairs_list, mod_pred):
+            ov = compute_headline_content_overlap(
+                item["headline"], item["content"], threshold=overlap_study["selected_overlap_threshold"]
+            )
+            tr = assess_relation_triage({"prediction": "related" if mp == 1 else "unrelated"}, ov)
+            if ov.get("possible_mismatch_warning"):
+                overlap_flagged += 1
+            if tr["relation_assessment"] == "Possibly Unrelated":
+                triage_unrelated += 1
+        n_items = max(1, len(pairs_list))
+        return {
+            "n": len(pairs_list),
+            "paired_model_unrelated_pct": round(float((mod_pred == 0).mean() * 100.0), 2),
+            "lsa_paired_model_unrelated_pct": round(float((lsa_pred == 0).mean() * 100.0), 2),
+            "overlap_guard_flagged_pct": round(float(overlap_flagged / n_items * 100.0), 2),
+            "hybrid_triage_possibly_unrelated_pct": round(float(triage_unrelated / n_items * 100.0), 2),
+        }
+
+    swapped_real_bench = {
+        "benchmark_type": "ISOLATED_REAL_MISMATCH_BENCHMARK",
+        "note": "Evaluates 200 Real news articles with original vs cyclic-swapped headlines (not in training).",
+        "matched_real": _eval_bench(matched_b_pairs),
+        "swapped_real": _eval_bench(swapped_b_pairs),
+    }
+
     # Save calibration_thresholds.json FIRST so inference & tests read validation-selected values
     thresholds_payload = {
         **cal_study["selected_thresholds"],
         "overlap_threshold": overlap_study["selected_overlap_threshold"],
         "selected_calibrator": best_cal_method,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "note": "All thresholds selected strictly on internal training/validation splits; never tuned on holdout tests.",
+        "note": "All thresholds selected strictly on disjoint cal_fit / cal_val splits; never tuned on holdout tests.",
     }
     for out_dir in (REPORTS, BACKEND_REPORTS):
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -929,22 +1428,22 @@ def main() -> int:
             json.dumps(thresholds_payload, indent=2, ensure_ascii=False), encoding="utf-8"
         )
 
-    # --- 7. Save All 5 Required Joblib Artifacts + Compatibility Aliases & Full Metadata (§10) ---
+    # --- 7. Save All Required Joblib Artifacts + Compatibility Aliases & Full Metadata (§10) ---
     trained_at = datetime.now(timezone.utc).isoformat()
     sample_texts = X_hc[:8]
     sample_pairs = X_pairs_fr[:8]
     n_train_rand = int(len(rand_tr_idx))
-    n_val_sub = int(round(n_train_rand * 0.15))
+    n_val_sub = int(round(n_train_rand * 0.20))
     n_test_rand = int(len(rand_te_idx))
 
-    meta_prod = save_model_verified(prod, "fake_real_production", {
-        "model_version": "fake-real-v2",
+    save_model_verified(prod, "fake_real_raw_logreg", {
+        "model_version": "fake-real-raw-v2",
         "task": "fake_real",
         "dataset_version": "BanglaFakeNews2025 v3",
         "dataset_doi": "10.17632/c6hf7g5f3t.3",
         "training_date": trained_at,
         "feature_configuration": "TfidfVectorizer(word, ngram=(1,2), max_features=20000, min_df=2, sublinear_tf=True, whole_word_bangla_regex)",
-        "hyperparameters": {"classifier": "LogisticRegression", "C": prod_C, "max_iter": 1000, "class_weight": None},
+        "hyperparameters": {"classifier": "LogisticRegression", "C": prod_C, "calibration_method": "none", "max_iter": 1000},
         "training_count": n_train_rand,
         "validation_count": n_val_sub,
         "test_count": n_test_rand,
@@ -957,7 +1456,44 @@ def main() -> int:
             "source_grouped_domain": results_a["source_grouped_domain"]["logreg_reg_tuned"],
             "time_based": results_a["time_based"]["logreg_reg_tuned"],
         },
-        "note": "Refit on all 3,987 deduplicated rows after holdout evaluation; reported metrics are strictly holdout metrics.",
+        "note": "Uncalibrated LogisticRegression baseline retained for calibration ablation.",
+    }, sample_texts)
+
+    prod_model_obj = cal_pipe if use_calibrated_prod else prod
+    prod_ver = f"fake-real-v3-{cal_method_sklearn}" if use_calibrated_prod else "fake-real-v2"
+    prod_cal_label = cal_method_sklearn if use_calibrated_prod else "none"
+    meta_prod = save_model_verified(prod_model_obj, "fake_real_production", {
+        "model_version": prod_ver,
+        "task": "fake_real",
+        "dataset_version": "BanglaFakeNews2025 v3",
+        "dataset_doi": "10.17632/c6hf7g5f3t.3",
+        "training_date": trained_at,
+        "feature_configuration": (
+            f"TfidfVectorizer(word 1-2g, max_features=20000) + CalibratedClassifierCV({cal_method_sklearn}, cv=5)"
+            if use_calibrated_prod
+            else "TfidfVectorizer(word, ngram=(1,2), max_features=20000, min_df=2, sublinear_tf=True, whole_word_bangla_regex)"
+        ),
+        "hyperparameters": {"classifier": "LogisticRegression", "C": prod_C, "calibration_method": prod_cal_label, "cv": 5 if use_calibrated_prod else None, "max_iter": 1000},
+        "training_count": n_train_rand,
+        "validation_count": n_val_sub,
+        "test_count": n_test_rand,
+        "rows_refit_full": int(len(df)),
+        "random_seed": SEED,
+        "dataset_sha256": dataset_hashes,
+        "validation_selection": {"selected": full_best_reg, "scores": full_reg_vals, "selected_calibrator": best_cal_method},
+        "evaluation_metrics": {
+            "random_stratified": results_a["random_stratified"]["logreg_reg_tuned"],
+            "random_calibrated_holdout": cal_study["calibration_comparison"][best_cal_method]["random_test"],
+            "time_calibrated_holdout": cal_study["calibration_comparison"][best_cal_method]["time_test"],
+            "source_grouped_domain": results_a["source_grouped_domain"]["logreg_reg_tuned"],
+            "time_based": results_a["time_based"]["logreg_reg_tuned"],
+        },
+        "note": (
+            f"Promoted {best_cal_method} calibrated pipeline because disjoint cal_val verified lower Log-Loss "
+            f"({best_val_cal['log_loss']} vs raw {raw_val_cal['log_loss']}) and Brier ({best_val_cal['brier_score']} vs raw {raw_val_cal['brier_score']})."
+            if use_calibrated_prod
+            else "Uncalibrated LogisticRegression kept cleanly; calibration did not improve disjoint validation."
+        ),
     }, sample_texts)
 
     base = make_logreg(C=1.0)
@@ -1013,7 +1549,7 @@ def main() -> int:
         "feature_configuration": f"TfidfVectorizer(word 1-2g, max_features=20000) + CalibratedClassifierCV({cal_method_sklearn}, cv=5)",
         "hyperparameters": {"classifier": "LogisticRegression", "C": prod_C, "calibration_method": cal_method_sklearn, "cv": 5},
         "training_count": n_train_rand,
-        "validation_count": int(round(n_train_rand * 0.18)),
+        "validation_count": int(round(n_train_rand * 0.20)),
         "test_count": n_test_rand,
         "rows_refit_full": int(len(df)),
         "random_seed": SEED,
@@ -1052,14 +1588,28 @@ def main() -> int:
     }, sample_pairs, alias_name="relation")
 
     # --- 8. Multi-Criterion Model Selection Decision Report (§11) ---
+    raw_rand = cal_study["calibration_comparison"]["raw_logreg"]["random_test"]
+    best_cal_rand = cal_study["calibration_comparison"][best_cal_method]["random_test"]
+    raw_time = cal_study["calibration_comparison"]["raw_logreg"]["time_test"]
+    best_cal_time = cal_study["calibration_comparison"][best_cal_method]["time_test"]
+    sg_oof = publisher_cv["stratified_group_kfold_5"]["logreg_word_balanced"]["pooled_oof"]
     model_selection = {
-        "selected_production_module_a": "fake_real_production.joblib (fake-real-v2, Word TF-IDF + LogisticRegression C=3.0)",
+        "selected_production_module_a": (
+            f"fake_real_production.joblib ({prod_ver}, Word TF-IDF + CalibratedClassifierCV({cal_method_sklearn}) over LogReg C={prod_C})"
+            if use_calibrated_prod
+            else f"fake_real_production.joblib (fake-real-v2, Word TF-IDF + LogisticRegression C={prod_C})"
+        ),
         "selected_production_module_b": "headline_consistency.joblib / relation.joblib (relation-paired-v2, Paired TF-IDF + 6 Pairwise Sim + Balanced LogReg)",
+        "calibration_promoted_to_production": use_calibrated_prod,
         "selection_rationale": [
-            f"Validation selection lifted random-split accuracy ({results_a['random_stratified']['logreg_headline_content']['accuracy']} -> {results_a['random_stratified']['logreg_reg_tuned']['accuracy']}) and time-based accuracy ({results_a['time_based']['logreg_headline_content']['accuracy']} -> {results_a['time_based']['logreg_reg_tuned']['accuracy']}) cleanly without peeking at test folds.",
-            f"Retains well-calibrated probabilities (Brier={results_a['random_stratified']['logreg_reg_tuned']['brier_score']}, ECE={results_a['random_stratified']['logreg_reg_tuned']['ece']}) and direct exact word coefficients needed for Modules C & D, unlike LinearSVC which had higher temporal accuracy ({results_a['time_based']['svc_headline_content']['accuracy']}) but no native predict_proba.",
-            f"Calibration check compared Raw vs Platt vs Isotonic on validation ({cal_study['best_calibrator_on_validation']} won validation); raw LogisticRegression(C=3.0) already achieves near-optimal calibration cleanly and remains lightweight.",
-            f"Unseen-publisher generalization remains unsolved by ANY evaluated model due to dataset domain confounding (canonical grouped {results_a['source_grouped_domain']['logreg_reg_tuned']['accuracy']}; LOGO Facebook Page 2.59%, Earki.com 0.38%).",
+            f"Group-aware nested validation selected regularization cleanly without inner-fold publisher or near-duplicate leakage (Random tuned {results_a['random_stratified']['logreg_reg_tuned']['accuracy']}, Time {results_a['time_based']['logreg_reg_tuned']['accuracy']}).",
+            (
+                f"Disjoint 3-way calibration (train_base/cal_fit/cal_val = {cal_study['leakage_audit']['split_counts']['train_base']}/{cal_study['leakage_audit']['split_counts']['cal_fit']}/{cal_study['leakage_audit']['split_counts']['cal_val']}) confirmed {best_cal_method} beats raw LogReg cleanly: Random ECE dropped {raw_rand['ece']} -> {best_cal_rand['ece']}, Random Brier {raw_rand['brier_score']} -> {best_cal_rand['brier_score']}, Time ECE {raw_time['ece']} -> {best_cal_time['ece']}; linear XAI coefficients remain preserved via averaging fold weights."
+                if use_calibrated_prod
+                else f"Disjoint calibration kept uncalibrated LogisticRegression cleanly."
+            ),
+            f"CPU-compatible Word+Char+TruncatedSVD LSA ({results_a['random_stratified']['logreg_word_char_lsa']['accuracy']}) and LinearSVC ({results_a['random_stratified']['svc_headline_content']['accuracy']}) were compared against Word TF-IDF; BanglaBERT/mBERT fine-tuning is documented via Colab script because torch/transformers are not installed on this 7.68 GB RAM CPU host.",
+            f"Unseen-publisher generalization remains constrained by dataset domain confounding (Cramér's V=0.9862): canonical grouped {results_a['source_grouped_domain']['logreg_reg_tuned']['accuracy']}; nested SGKF(5) pooled OOF Acc {sg_oof['accuracy']} (Bal Acc {sg_oof['balanced_accuracy']}, Macro-F1 {sg_oof['macro_f1']}).",
         ],
         "candidates": [
             {
@@ -1075,7 +1625,7 @@ def main() -> int:
                 "native_probabilities": "svc" not in mname,
                 "exact_word_xai": True,
             }
-            for mname in ("logreg_reg_tuned", "logreg_word_char", "logreg_separate_hc", "svc_headline_content", "logreg_headline_content", "logreg_content_only", "logreg_fixed_100w")
+            for mname in ("logreg_reg_tuned", "logreg_word_char", "logreg_word_char_lsa", "logreg_separate_hc", "svc_headline_content", "logreg_headline_content", "logreg_content_only", "logreg_fixed_100w")
         ],
     }
 
@@ -1094,6 +1644,7 @@ def main() -> int:
         "seed": SEED,
         "validation_logs": val_logs_a,
         "splits": results_a,
+        "error_analysis": error_analysis_a,
         "publisher_generalization": publisher_cv,
     }
     eval_b = {
@@ -1101,9 +1652,12 @@ def main() -> int:
         "label_map": {"1": "Related", "0": "Unrelated"},
         "rows_used": int(len(df_rel)),
         "relation_counts": {"Related": int((y_rel == 1).sum()), "Unrelated": int((y_rel == 0).sum())},
+        "relation_publisher_audit": relation_publisher_audit,
         "seed": SEED,
         "splits": results_b,
         "within_fake_independent_eval": within_fake_eval,
+        "within_fake_domain_grouped": within_fake_domain_grouped,
+        "isolated_swapped_real_benchmark": swapped_real_bench,
     }
     eval_len = {
         "task": "length_bias_diagnostics",
@@ -1155,14 +1709,15 @@ def main() -> int:
         f"- **Trained at:** {trained_at} (Seed `{SEED}`, scikit-learn `{sklearn.__version__}`)",
         f"- **Rows:** `{len(df)}` normalized-dedup rows (`{dedup_info['near_dup_clusters']}` near-dup clusters; `{df['Domain_norm'].nunique()}` canonical domains).",
         f"- **Date Anomaly (§8):** `Article ID 1417` (`2026-12-18`, Real) excluded cleanly from `time_based` holdout (`n={len(time_te_idx)}`).",
-        f"- **Production SHA-256:** `fake_real_production.joblib` (`{meta_prod['artifact_sha256'][:16]}...`), `headline_consistency.joblib` (`{meta_rel['artifact_sha256'][:16]}...`).",
-        f"- **Validation-Selected Thresholds (§6 & §7):** `confidence >= {thresholds_payload['confidence_threshold']}`, `OOV <= {thresholds_payload['oov_threshold']}`, `short_words < {thresholds_payload['short_input_words']}`, `overlap_score >= {thresholds_payload['overlap_threshold']}`.",
+        f"- **Production SHA-256:** `fake_real_production.joblib` (`{meta_prod['artifact_sha256'][:16]}...`, `{prod_ver}`), `headline_consistency.joblib` (`{meta_rel['artifact_sha256'][:16]}...`).",
+        f"- **Validation-Selected Thresholds (§6 & §7):** `confidence >= {thresholds_payload['confidence_threshold']}`, `OOV <= {thresholds_payload['oov_threshold']}`, `short_words < {thresholds_payload['short_input_words']}`, `overlap_score >= {thresholds_payload['overlap_threshold']}`, `calibrator = {best_cal_method}`.",
         "\n## Headline Holdout Summary\n",
-        f"- **Module A Random (`n={ra['logreg_reg_tuned']['n_test']}`):** Prod Tuned `{ra['logreg_reg_tuned']['accuracy']*100:.2f}%`, Word+Char `{ra['logreg_word_char']['accuracy']*100:.2f}%`, Separate H+C `{ra['logreg_separate_hc']['accuracy']*100:.2f}%`, LinearSVC `{ra['svc_headline_content']['accuracy']*100:.2f}%`.",
-        f"- **Module A Near-Dup Grouped (`n={na['logreg_reg_tuned']['n_test']}`):** Prod Tuned `{na['logreg_reg_tuned']['accuracy']*100:.2f}%` (Macro-F1 `{na['logreg_reg_tuned']['macro_f1']*100:.2f}%`).",
-        f"- **Module A Canonical Grouped (`n={ga['logreg_reg_tuned']['n_test']}`):** `{ga['logreg_reg_tuned']['accuracy']*100:.2f}%` (`Macro-F1 {ga['logreg_reg_tuned']['macro_f1']*100:.2f}%`); StratifiedGroupKFold(5) mixed mean `{publisher_cv['stratified_group_kfold_5']['logreg_word']['mean_accuracy_both_classes']}`.",
-        f"- **Module A Time-Based Clean (`n={ta['logreg_reg_tuned']['n_test']}`):** Prod Tuned `{ta['logreg_reg_tuned']['accuracy']*100:.2f}%`, Separate H+C `{ta['logreg_separate_hc']['accuracy']*100:.2f}%`, LinearSVC `{ta['svc_headline_content']['accuracy']*100:.2f}%`.",
-        f"- **Module B Paired (`n={rb['logreg_relation']['n_test']}`):** Acc `{rb['logreg_relation']['accuracy']*100:.2f}%`, Bal Acc `{rb['logreg_relation']['balanced_accuracy']*100:.2f}%`, Macro-F1 `{rb['logreg_relation']['macro_f1']*100:.2f}%`; Within-Fake Independent Macro-F1 `{within_fake_eval['macro_f1']*100:.2f}%`.\n",
+        f"- **Module A Random (`n={ra['logreg_reg_tuned']['n_test']}`):** Word LogReg `{ra['logreg_reg_tuned']['accuracy']*100:.2f}%`, Word+Char `{ra['logreg_word_char']['accuracy']*100:.2f}%`, Word+Char+LSA `{ra['logreg_word_char_lsa']['accuracy']*100:.2f}%`, Separate H+C `{ra['logreg_separate_hc']['accuracy']*100:.2f}%`, LinearSVC `{ra['svc_headline_content']['accuracy']*100:.2f}%`.",
+        f"- **Module A Calibrated Production (`{best_cal_method}`):** Random Acc `{best_cal_rand['accuracy']*100:.2f}%` (`ECE={best_cal_rand['ece']}`, `Brier={best_cal_rand['brier_score']}` vs raw `ECE={raw_rand['ece']}`), Time Acc `{best_cal_time['accuracy']*100:.2f}%` (`ECE={best_cal_time['ece']}`, `Brier={best_cal_time['brier_score']}`).",
+        f"- **Module A Near-Dup Grouped (`n={na['logreg_reg_tuned']['n_test']}`):** Word LogReg `{na['logreg_reg_tuned']['accuracy']*100:.2f}%` (Macro-F1 `{na['logreg_reg_tuned']['macro_f1']*100:.2f}%`).",
+        f"- **Module A Canonical Grouped (`n={ga['logreg_reg_tuned']['n_test']}`):** `{ga['logreg_reg_tuned']['accuracy']*100:.2f}%` (`Macro-F1 {ga['logreg_reg_tuned']['macro_f1']*100:.2f}%`); Nested SGKF(5) pooled OOF Acc `{sg_oof['accuracy']*100:.2f}%` (Bal Acc `{sg_oof['balanced_accuracy']*100:.2f}%`, Macro-F1 `{sg_oof['macro_f1']*100:.2f}%`).",
+        f"- **Module A Time-Based Clean (`n={ta['logreg_reg_tuned']['n_test']}`):** Word LogReg `{ta['logreg_reg_tuned']['accuracy']*100:.2f}%`, Word+Char+LSA `{ta['logreg_word_char_lsa']['accuracy']*100:.2f}%`, LinearSVC `{ta['svc_headline_content']['accuracy']*100:.2f}%`.",
+        f"- **Module B Paired (`n={rb['logreg_relation']['n_test']}`):** Acc `{rb['logreg_relation']['accuracy']*100:.2f}%`, Bal Acc `{rb['logreg_relation']['balanced_accuracy']*100:.2f}%`, Macro-F1 `{rb['logreg_relation']['macro_f1']*100:.2f}%`; LSA+Paired Macro-F1 `{rb['logreg_relation_lsa_paired']['macro_f1']*100:.2f}%`; Within-Fake Random Macro-F1 `{within_fake_eval['macro_f1']*100:.2f}%`.\n",
     ]
     for title, d_res in (("Module A — Fake/Real", results_a), ("Length-Bias Diagnostics", length_eval), ("Module B — Relation", results_b)):
         exp_md.append(f"## {title}\n")

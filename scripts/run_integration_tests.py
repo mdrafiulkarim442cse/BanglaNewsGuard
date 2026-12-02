@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -27,8 +28,20 @@ sys.path.insert(0, str(PROJECT_ROOT / "tests"))
 
 from integration_live import run_cases  # noqa: E402
 
-BACKEND = "http://127.0.0.1:8000"
-FRONTEND = "http://127.0.0.1:5173"
+
+def _pick_free_port(preferred: int) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if s.connect_ex(("127.0.0.1", preferred)) != 0:
+            return preferred
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+BACKEND_PORT = _pick_free_port(18000)
+FRONTEND_PORT = _pick_free_port(15173)
+BACKEND = f"http://127.0.0.1:{BACKEND_PORT}"
+FRONTEND = f"http://127.0.0.1:{FRONTEND_PORT}"
 TMP_DIR = Path(tempfile.gettempdir())
 
 
@@ -65,22 +78,26 @@ def run_mode(mode):
     except FileNotFoundError:
         pass
     env["BNG_DB_PATH"] = str(db_path)
+    env["BNG_FRONTEND_ORIGIN"] = f"http://localhost:{FRONTEND_PORT},http://127.0.0.1:{FRONTEND_PORT},http://localhost:5173,http://127.0.0.1:5173"
     if mode == "no-model":
         missing = str(TMP_DIR / "bng-int-no-such-model.joblib")
         env["BNG_PRODUCTION_MODEL_PATH"] = missing
         env["BNG_RELATION_MODEL_PATH"] = missing
         env["BNG_MODEL_PATH"] = missing
+    fe_env = dict(env)
+    fe_env["VITE_PROXY_TARGET"] = BACKEND
     venv_python = _venv_python()
     be_log = open(TMP_DIR / f"bng-int-{mode}-be.log", "w", encoding="utf-8")
     fe_log = open(TMP_DIR / f"bng-int-{mode}-fe.log", "w", encoding="utf-8")
     backend = subprocess.Popen(
         [str(venv_python), "-m", "uvicorn", "backend.app.main:app",
-         "--host", "127.0.0.1", "--port", "8000"],
+         "--host", "127.0.0.1", "--port", str(BACKEND_PORT)],
         cwd=PROJECT_ROOT, env=env,
         stdout=be_log, stderr=subprocess.STDOUT)
     frontend = subprocess.Popen(
-        [_npm_exe(), "run", "dev", "--", "--port", "5173", "--host", "127.0.0.1"],
-        cwd=PROJECT_ROOT / "frontend",
+        (["cmd.exe", "/d", "/s", "/c", "npm.cmd"] if os.name == "nt" else [_npm_exe()])
+        + ["run", "dev", "--", "--port", str(FRONTEND_PORT), "--host", "127.0.0.1", "--strictPort"],
+        cwd=PROJECT_ROOT / "frontend", env=fe_env,
         stdout=fe_log, stderr=subprocess.STDOUT)
     try:
         if not wait_up(BACKEND + "/api/health", timeout=35):
@@ -92,11 +109,18 @@ def run_mode(mode):
         return run_cases(FRONTEND, BACKEND, mode)
     finally:
         for proc in (frontend, backend):
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+            if os.name == "nt" and proc.poll() is None:
+                subprocess.run(
+                    ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            else:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
         be_log.close()
         fe_log.close()
 

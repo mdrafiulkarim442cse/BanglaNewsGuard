@@ -1,36 +1,36 @@
 {
-  "model_version": "fake-real-calibrated-v1",
-  "task": "fake_real",
-  "dataset_version": "BanglaFakeNews2025 v3",
+  "artifact_bytes": 1816390,
+  "artifact_filename": "fake_real_calibrated.joblib",
+  "artifact_sha256": "93f254719cd8a32c511291f5fd51060dec1c9199a87915d0da13ca35461a3b56",
   "dataset_doi": "10.17632/c6hf7g5f3t.3",
-  "training_date": "2026-12-02T18:22:31.753924+00:00",
-  "feature_configuration": "TfidfVectorizer(word 1-2g, max_features=20000) + CalibratedClassifierCV(isotonic, cv=5)",
+  "dataset_sha256": {
+    "fake": "95d6cf3782cb4884df1cfb4665b56b4c5fafe4a4ff2e50d5e0e0c645800a7009",
+    "real": "e0cc6d5a9522ab738c0ea8f7ebb95e1a54fa2c7ef5e84b81344442dbdf5dac4e"
+  },
+  "dataset_version": "BanglaFakeNews2025 v3",
+  "evaluation_metrics": {
+    "isotonic_random_brier": 0.0368,
+    "platt_random_brier": 0.0364,
+    "raw_random_brier": 0.0525,
+    "validation_selected_calibrator": "platt_sigmoid"
+  },
+  "feature_configuration": "TfidfVectorizer(word 1-2g, max_features=20000) + CalibratedClassifierCV(sigmoid, cv=5)",
   "hyperparameters": {
-    "classifier": "LogisticRegression",
     "C": 3.0,
-    "calibration_method": "isotonic",
+    "calibration_method": "sigmoid",
+    "classifier": "LogisticRegression",
     "cv": 5
   },
-  "training_count": 3189,
-  "validation_count": 574,
-  "test_count": 798,
-  "rows_refit_full": 3987,
-  "random_seed": 42,
-  "dataset_sha256": {
-    "real": "e0cc6d5a9522ab738c0ea8f7ebb95e1a54fa2c7ef5e84b81344442dbdf5dac4e",
-    "fake": "95d6cf3782cb4884df1cfb4665b56b4c5fafe4a4ff2e50d5e0e0c645800a7009"
-  },
-  "evaluation_metrics": {
-    "validation_selected_calibrator": "isotonic",
-    "raw_random_brier": 0.0462,
-    "platt_random_brier": 0.0336,
-    "isotonic_random_brier": 0.0382
-  },
-  "note": "Audited calibrated candidate; see calibration_report.json for Raw vs Platt vs Isotonic comparison.",
   "model_name": "fake_real_calibrated",
-  "artifact_filename": "fake_real_calibrated.joblib",
-  "artifact_bytes": 1818886,
-  "artifact_sha256": "133159159e27fadd4867a3e7c02763e1ff5f2c19fcbe483a1dd02b4c356ddd2d",
+  "model_version": "fake-real-calibrated-v1",
+  "note": "Audited calibrated candidate; see calibration_report.json for Raw vs Platt vs Isotonic comparison.",
+  "random_seed": 42,
+  "rows_refit_full": 3987,
   "scikit_learn_version": "1.5.2",
-  "serialization_roundtrip_verified": true
+  "serialization_roundtrip_verified": true,
+  "task": "fake_real",
+  "test_count": 798,
+  "training_count": 3189,
+  "training_date": "2026-12-02T21:29:43.220520+00:00",
+  "validation_count": 638
 }

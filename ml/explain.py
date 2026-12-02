@@ -53,6 +53,8 @@ def _format_feature_label(raw_name: str) -> str:
         return name
     if prefix == "char":
         return f"char:{name}"
+    if prefix in ("lsa", "lsa_similarity"):
+        return f"semantic:{name}"
     return name
 
 
@@ -171,16 +173,24 @@ def assess_uncertainty(probs, text: str, vectorizer, *, thresholds: dict | None 
     primary_status = "Normal prediction" if statuses == ["Normal prediction"] else statuses[0]
 
     reasons = []
+    reasons_bn = []
     if low_confidence:
         reasons.append(f"Model confidence is only {round(max_prob * 100)}% (below validation threshold {round(conf_thr * 100)}%).")
+        reasons_bn.append(f"মডেলের আত্মবিশ্বাস মাত্র {round(max_prob * 100)}% (যাচাইকৃত সীমা {round(conf_thr * 100)}%-এর নিচে)।")
     if outside_distribution:
         reasons.append(f"{round(oov_rate * 100)}% of the input words were not seen in training (threshold {round(oov_thr * 100)}%).")
+        reasons_bn.append(f"লেখার {round(oov_rate * 100)}% শব্দ প্রশিক্ষণ ডেটায় ছিল না (সীমা {round(oov_thr * 100)}%)।")
     if unusual_input and not outside_distribution:
         reasons.append(f"Unusual script/input pattern detected ({round(bangla_ratio * 100)}% Bangla characters).")
+        reasons_bn.append(f"অস্বাভাবিক ভাষা বা স্ক্রিপ্টের ধরন পাওয়া গেছে (বাংলা অক্ষর {round(bangla_ratio * 100)}%)।")
     if short_input:
         reasons.append(
             f"Input has only {token_count} word(s) (<{short_thr}); "
             "training real articles have median 250 words vs fake 53 words, so short snippets are sensitive to length bias."
+        )
+        reasons_bn.append(
+            f"লেখাটি খুবই ছোট ({token_count} শব্দ, <{short_thr} শব্দ); "
+            "প্রশিক্ষণ ডেটায় আসল সংবাদের গড় দৈর্ঘ্য বেশি হওয়ায় ছোট লেখায় দৈর্ঘ্য-পক্ষপাত (length bias) কাজ করতে পারে।"
         )
     return {
         "max_probability": round(max_prob, 4),
@@ -201,6 +211,7 @@ def assess_uncertainty(probs, text: str, vectorizer, *, thresholds: dict | None 
         "prediction_statuses": statuses,
         "uncertain": low_confidence or outside_distribution or short_input or unusual_input,
         "reasons": reasons,
+        "reasons_bn": reasons_bn,
     }
 
 
@@ -216,6 +227,12 @@ def compute_headline_content_overlap(
     thresholds, and NEVER alters the supervised Module B ``relation_model_prediction``.
     """
     stats = compute_lexical_overlap_metrics(headline, content)
+    lexical_note_en = (
+        "Note: Lexical and Bangla stem overlap compares word/root matching, not deep semantic paraphrases or factual truth."
+    )
+    lexical_note_bn = (
+        "দ্রষ্টব্য: শব্দ ও মূল-শব্দ মিল (lexical/stem overlap) গভীর অর্থগত প্যারাফ্রেজ বা তথ্যের সত্যতা পরিমাপ করে না।"
+    )
     if not stats["sufficient_inputs"]:
         return {
             **stats,
@@ -224,6 +241,8 @@ def compute_headline_content_overlap(
             "mismatch_guard_triggered": False,
             "warning_message": "",
             "warning_message_bn": "",
+            "lexical_note_en": lexical_note_en,
+            "lexical_note_bn": lexical_note_bn,
         }
     thr = float(threshold if threshold is not None else load_calibrated_thresholds()["overlap_threshold"])
     score = float(stats["lexical_overlap_score"])
@@ -232,16 +251,22 @@ def compute_headline_content_overlap(
     c3_ov = float(stats["char3_overlap"])
     # For very short headlines (<=4 words) with a matching digit entity, reduce false alarm if stems/char3 show match.
     low_overlap = score < thr and not (stats["short_headline"] and stats.get("digit_entity_match") == 1.0 and c3_ov >= thr)
+    matched_terms = stats.get("matched_terms", [])
+    missing_terms = stats.get("missing_terms", [])
+    matched_txt = ", ".join(matched_terms[:5]) if matched_terms else "none"
+    missing_txt = ", ".join(missing_terms[:5]) if missing_terms else "none"
     msg_en = (
         f"Low headline-content similarity ({round(score * 100)}% composite; "
         f"{round(word_ov * 100)}% exact words, {round(stem_ov * 100)}% Bangla stems, "
-        f"{round(c3_ov * 100)}% char roots; validation cutoff {round(thr * 100)}%): "
-        "the headline may not match the article body (paraphrasing is still possible)."
+        f"{round(c3_ov * 100)}% char roots; cutoff {round(thr * 100)}%). "
+        f"Matched headline terms: {matched_txt}. Missing from body: {missing_txt}. "
+        "The headline may not match the article body (paraphrasing is still possible)."
     ) if low_overlap else ""
     msg_bn = (
         f"শিরোনাম ও সংবাদের মধ্যে শব্দ ও রূপতাত্ত্বিক মিল কম ({round(score * 100)}% স্কোর; "
-        f"{round(word_ov * 100)}% হুবহু শব্দ, {round(stem_ov * 100)}% মূল শব্দ, {round(c3_ov * 100)}% শব্দ-মূল): "
-        "শিরোনামটি মূল খবরের সাথে অসামঞ্জস্যপূর্ণ হতে পারে — তবে কম শব্দ-মিল সব সময় অসঙ্গতির চূড়ান্ত প্রমাণ নয় (প্যারাফ্রেজিংও হতে পারে)।"
+        f"{round(word_ov * 100)}% হুবহু শব্দ, {round(stem_ov * 100)}% মূল শব্দ, {round(c3_ov * 100)}% শব্দ-মূল)। "
+        f"মিলে যাওয়া শব্দ: {matched_txt}; অনুপস্থিত শব্দ: {missing_txt}। "
+        "শিরোনামটি মূল খবরের সাথে অসামঞ্জস্যপূর্ণ হতে পারে (প্যারাফ্রেজিংও হতে পারে)।"
     ) if low_overlap else ""
     return {
         **stats,
@@ -250,4 +275,119 @@ def compute_headline_content_overlap(
         "mismatch_guard_triggered": low_overlap,
         "warning_message": msg_en,
         "warning_message_bn": msg_bn,
+        "lexical_note_en": lexical_note_en,
+        "lexical_note_bn": lexical_note_bn,
     }
+
+
+def assess_relation_triage(relation_result: dict | None, overlap: dict) -> dict:
+    """Derive 3-way user-facing triage (Related | Possibly Unrelated | Insufficient Evidence) cleanly."""
+    matched_terms = list(overlap.get("matched_terms") or [])
+    missing_terms = list(overlap.get("missing_terms") or [])
+    matched_digits = list(overlap.get("matched_digits") or [])
+    missing_digits = list(overlap.get("missing_digits") or [])
+
+    if not overlap.get("sufficient_inputs"):
+        h_tok = overlap.get("head_tokens", 0)
+        b_tok = overlap.get("body_tokens", 0)
+        return {
+            "relation_assessment": "Insufficient Evidence",
+            "relation_assessment_bn": "পর্যাপ্ত তথ্য নেই",
+            "assessment_reason": (
+                f"Both a multi-word headline ({h_tok} words, need >=2) and sufficient article body "
+                f"({b_tok} words, need >=10) are required before assessing headline–content consistency."
+            ),
+            "assessment_reason_bn": (
+                f"শিরোনাম ও সংবাদের সামঞ্জস্য যাচাই করতে পর্যাপ্ত শিরোনাম ({h_tok} শব্দ, ন্যূনতম ২) "
+                f"ও মূল সংবাদ ({b_tok} শব্দ, ন্যূনতম ১০) প্রয়োজন।"
+            ),
+            "matched_terms": matched_terms,
+            "missing_terms": missing_terms,
+            "matched_digits": matched_digits,
+            "missing_digits": missing_digits,
+        }
+
+    model_pred = (relation_result or {}).get("prediction")
+    warn = bool(overlap.get("possible_mismatch_warning"))
+    score_pct = round(float(overlap.get("lexical_overlap_score") or 0.0) * 100)
+    matched_str = ", ".join(matched_terms[:6]) if matched_terms else "none"
+    missing_str = ", ".join(missing_terms[:6]) if missing_terms else "none"
+
+    if model_pred == "unrelated" or warn:
+        digits_note_en = f" Unmatched headline numbers: {', '.join(missing_digits)}." if missing_digits else ""
+        digits_note_bn = f" অমিল সংখ্যা/তারিখ: {', '.join(missing_digits)}।" if missing_digits else ""
+        reason_en = (
+            f"Flagged as Possibly Unrelated ({'paired model predicted unrelated' if model_pred == 'unrelated' else 'low lexical overlap ' + str(score_pct) + '%'}). "
+            f"Matched headline key terms: {matched_str}. Unmatched headline terms: {missing_str}.{digits_note_en} "
+            "Lexical overlap does not guarantee deep semantic understanding."
+        )
+        reason_bn = (
+            f"সম্ভাব্য অসামঞ্জস্যপূর্ণ হিসেবে চিহ্নিত ({'মডেল অসম্পর্কিত শনাক্ত করেছে' if model_pred == 'unrelated' else 'শব্দ-মিল কম ' + str(score_pct) + '%'})। "
+            f"মিলে যাওয়া মূল শব্দ: {matched_str}। অনুপস্থিত শব্দ: {missing_str}।{digits_note_bn} "
+            "মনে রাখবেন: শব্দ-মিল গভীর অর্থগত বিশ্লেষণের বিকল্প নয়।"
+        )
+        return {
+            "relation_assessment": "Possibly Unrelated",
+            "relation_assessment_bn": "সম্ভাব্য অসামঞ্জস্যপূর্ণ",
+            "assessment_reason": reason_en,
+            "assessment_reason_bn": reason_bn,
+            "matched_terms": matched_terms,
+            "missing_terms": missing_terms,
+            "matched_digits": matched_digits,
+            "missing_digits": missing_digits,
+        }
+
+    digits_ok_en = f" Shared numbers/dates: {', '.join(matched_digits)}." if matched_digits else ""
+    digits_ok_bn = f" মিলে যাওয়া সংখ্যা/তারিখ: {', '.join(matched_digits)}।" if matched_digits else ""
+    return {
+        "relation_assessment": "Related",
+        "relation_assessment_bn": "শিরোনাম ও মূল সংবাদ সম্পর্কিত",
+        "assessment_reason": (
+            f"Paired classifier and lexical checks align as Related ({score_pct}% composite overlap; "
+            f"matched key terms: {matched_str}).{digits_ok_en} "
+            "Relatedness reflects topic alignment only, not factual verification."
+        ),
+        "assessment_reason_bn": (
+            f"মডেল ও শব্দ-মিল বিশ্লেষণে শিরোনাম ও মূল সংবাদ সামঞ্জস্যপূর্ণ ({score_pct}% মিল; "
+            f"মিলে যাওয়া মূল শব্দ: {matched_str})।{digits_ok_bn} "
+            "সম্পর্কিত হওয়া মানেই খবরটি সত্য প্রমাণিত হওয়া নয়।"
+        ),
+        "matched_terms": matched_terms,
+        "missing_terms": missing_terms,
+        "matched_digits": matched_digits,
+        "missing_digits": missing_digits,
+    }
+
+
+def build_bilingual_explanation_summary(
+    fr: dict,
+    explanation_fr: dict | None,
+    uncertainty: dict | None,
+    relation: dict | None,
+    triage: dict,
+) -> tuple[str, str]:
+    """Generate transparent plain-English and Bangla explanations for non-technical readers."""
+    is_fake = fr.get("prediction") == "fake_like"
+    conf_pct = round(float(fr.get("model_score") or 0.0) * 100)
+    feats = (explanation_fr or {}).get("top_features") or []
+    toward = [f["token"] for f in feats if f.get("direction") == "towards_predicted"][:4]
+    against = [f["token"] for f in feats if f.get("direction") == "against_predicted"][:3]
+
+    toward_str = ", ".join(toward) if toward else "general vocabulary cues"
+    against_str = ", ".join(against) if against else "none strongly opposite"
+    verdict_en = "Fake-like" if is_fake else "Real-like"
+    verdict_bn = "সম্ভাব্য ভুয়া" if is_fake else "সম্ভাব্য সত্য"
+
+    summary_en = (
+        f"Classifier leaned {verdict_en} ({conf_pct}% score) mainly driven by word patterns [{toward_str}] "
+        f"while counter-signals included [{against_str}]. {triage.get('assessment_reason', '')}"
+    ).strip()
+    summary_bn = (
+        f"মডেলটি লেখাটিকে '{verdict_bn}' ({conf_pct}% স্কোর) হিসেবে চিহ্নিত করেছে, যার প্রধান শব্দ-সংকেত হলো [{toward_str}] "
+        f"(বিপরীত সংকেত: [{against_str}])। {triage.get('assessment_reason_bn', '')}"
+    ).strip()
+    if uncertainty and uncertainty.get("uncertain"):
+        status_str = ", ".join(uncertainty.get("prediction_statuses") or [uncertainty.get("prediction_status", "Uncertain")])
+        summary_en += f" Caution triggered: {status_str}."
+        summary_bn += f" সতর্কতা: {' '.join(uncertainty.get('reasons_bn') or [])}".rstrip()
+    return summary_en, summary_bn

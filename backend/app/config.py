@@ -29,6 +29,11 @@ DEFAULT_DB_PATH = (
 )
 
 
+def _optional_path_env(name: str) -> Path | None:
+    raw = os.environ.get(name, "").strip()
+    return Path(raw) if raw else None
+
+
 @dataclass
 class Settings:
     production_path: Path = field(default_factory=lambda: Path(
@@ -38,6 +43,8 @@ class Settings:
     model_path: Path = field(default_factory=lambda: Path(
         os.environ.get("BNG_MODEL_PATH", str(DEFAULT_MODEL_PATH))))
     fallback_model_path: Path = FALLBACK_MODEL_PATH
+    fake_dataset_path: Path | None = field(default_factory=lambda: _optional_path_env("BNG_FAKE_DATASET_PATH"))
+    real_dataset_path: Path | None = field(default_factory=lambda: _optional_path_env("BNG_REAL_DATASET_PATH"))
     rate_limit_per_minute: int = int(os.environ.get("BNG_RATE_LIMIT_PER_MINUTE", "30"))
     db_path: Path = field(default_factory=lambda: Path(
         os.environ.get("BNG_DB_PATH", str(DEFAULT_DB_PATH))))

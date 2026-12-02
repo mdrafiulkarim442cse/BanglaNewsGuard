@@ -167,4 +167,43 @@ def run_cases(frontend_base, backend_base, mode):
         check("delete history item -> 204", status == 204, f"HTTP {status}")
         status, _, hist = _req(frontend_base, "GET", "/api/history")
         check("history total == 3 after delete", status == 200 and hist.get("total") == 3, f"total={hist.get('total')}")
+
+    # --- Automatic alternating dataset sample loader + analyze roundtrip ---
+    status, _, s_info = _req(frontend_base, "GET", "/api/samples/status")
+    check("samples status loads 2000 Fake + 2000 Real", status == 200 and (s_info or {}).get("fake_count") == 2000 and (s_info or {}).get("real_count") == 2000, str(s_info))
+    last_t = None
+    seen_f, seen_r = [], []
+    seq_types = []
+    sample_for_analyze = None
+    for idx in range(4):
+        st_s, _, smp = _req(
+            frontend_base,
+            "POST",
+            "/api/samples/next",
+            {"last_type": last_t, "seen_fake_indices": seen_f, "seen_real_indices": seen_r},
+        )
+        if st_s == 200 and smp:
+            seq_types.append((smp.get("dataset_type"), smp.get("ground_truth_label")))
+            last_t = smp.get("dataset_type")
+            if last_t == "fake":
+                seen_f.append(smp.get("record_index"))
+            else:
+                seen_r.append(smp.get("record_index"))
+            if idx == 0 and len(smp.get("content") or "") <= 20000:
+                sample_for_analyze = smp
+    check(
+        "4 sample clicks alternate Fake -> Real -> Fake -> Real with non-duplicate IDs",
+        seq_types == [("fake", "Fake"), ("real", "Real"), ("fake", "Fake"), ("real", "Real")]
+        and len(set(seen_f)) == 2
+        and len(set(seen_r)) == 2,
+        str(seq_types),
+    )
+    if sample_for_analyze:
+        st_p, _, pred_b = _req(
+            frontend_base,
+            "POST",
+            "/api/analyze",
+            {"headline": sample_for_analyze.get("headline"), "content": sample_for_analyze.get("content")},
+        )
+        check("loaded dataset sample submits cleanly to /api/analyze", st_p == 201 and pred_b.get("prediction") in ("fake_like", "real_like"), f"HTTP {st_p}")
     return results

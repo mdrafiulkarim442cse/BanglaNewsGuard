@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from ml.explain import (
     _pipeline_feature_step,
+    assess_relation_triage,
     assess_uncertainty,
+    build_bilingual_explanation_summary,
     compute_headline_content_overlap,
     explain_prediction,
 )
@@ -61,6 +63,10 @@ def predict_all(headline, content, fake_real_model, relation_model=None) -> dict
         "word_overlap": overlap.get("word_overlap"),
         "stem_overlap": overlap.get("stem_overlap"),
         "char3_overlap": overlap.get("char3_overlap"),
+        "matched_terms": overlap.get("matched_terms", []),
+        "missing_terms": overlap.get("missing_terms", []),
+        "matched_digits": overlap.get("matched_digits", []),
+        "missing_digits": overlap.get("missing_digits", []),
         "message": overlap.get("warning_message", ""),
         "message_bn": overlap.get("warning_message_bn", ""),
     }
@@ -89,6 +95,13 @@ def predict_all(headline, content, fake_real_model, relation_model=None) -> dict
         relation["mismatch_guard_triggered"] = bool(overlap.get("possible_mismatch_warning"))
         explanation_rel = explain_prediction(relation_model, rel_input)
 
+    triage = assess_relation_triage(relation, overlap)
+    if relation is not None:
+        relation.update(triage)
+    summary_en, summary_bn = build_bilingual_explanation_summary(
+        fr, explanation_fr, uncertainty, relation, triage
+    )
+
     prediction_status = (uncertainty or {}).get("prediction_status", "Normal prediction")
     prediction_statuses = (uncertainty or {}).get("prediction_statuses", [prediction_status])
 
@@ -105,6 +118,8 @@ def predict_all(headline, content, fake_real_model, relation_model=None) -> dict
         "possible_mismatch_warning": mismatch_warning_obj,
         "explanation_fake_real": explanation_fr,
         "explanation_relation": explanation_rel,
+        "explanation_summary_en": summary_en,
+        "explanation_summary_bn": summary_bn,
         "uncertainty": uncertainty,
         "uncertainty_warning": uncertainty,
         "requires_verification": True,

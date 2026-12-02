@@ -1,0 +1,8 @@
+# MCP server dependencies (Python 3.11/3.12, Windows 11, 8 GB RAM).
+# Install together with the ML + backend requirements:
+#   pip install -r ml/requirements.txt
+#   pip install -r backend/requirements.txt
+#   pip install -r mcp/requirements.txt
+# Pinned below v2: mcp 2.x renamed FastMCP to MCPServer and changed
+# the API, while mcp_server.py uses the stable v1 FastMCP API.
+mcp>=1.0.0,<2

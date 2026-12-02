@@ -53,4 +53,20 @@ export const api = {
   deleteHistoryItem: (id) => request(`/history/${id}`, { method: 'DELETE' }),
   clearHistory: () => request('/history', { method: 'DELETE' }),
   getStatistics: () => request('/statistics'),
+  getSampleStatus: () => request('/samples/status'),
+  getNextSample: ({
+    lastType = null,
+    datasetType = null,
+    seenFakeIndices = [],
+    seenRealIndices = [],
+  } = {}) =>
+    request('/samples/next', {
+      method: 'POST',
+      body: JSON.stringify({
+        last_type: lastType,
+        dataset_type: datasetType,
+        seen_fake_indices: seenFakeIndices,
+        seen_real_indices: seenRealIndices,
+      }),
+    }),
 }

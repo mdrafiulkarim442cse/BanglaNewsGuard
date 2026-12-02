@@ -9,23 +9,23 @@ const LIMITATIONS = [
     tone: 'border-rose-200 bg-rose-50/70 text-rose-950',
     titleBn: 'অদেখা প্রকাশকের ক্ষেত্রে সাধারণীকরণ ঘাটতি',
     titleEn: 'Unseen-Publisher Generalization Gap',
-    stat: '95.11% Random -> 29.17% Canonical Grouped',
+    stat: '95.11% Random -> 29.17% Grouped · 50.51% Pooled OOF',
     bodyBn:
-      'ক্যানোনিকাল প্রকাশক-নাম নরমালাইজ করে (২২টি ডোমেইন, Cramér’s V = 0.9862) GroupShuffleSplit (29.17%), 5-fold StratifiedGroupKFold (69.41%–70.69%) ও Leave-One-Publisher-Out পরীক্ষায় দেখা গেছে মূলধারার পত্রিকাগুলো নিজেদের মধ্যে ৯৪.৯%–৯৮.৭% সাধারণীকরণ করলেও, Facebook Page (১,৪৩২টি ভুয়া) বা Earki.com (৫২৭টি স্যাতায়ার) বাদ দিলে অ্যাকিউরেসি ২.৫৯% ও ০.৩৮%-এ নেমে আসে। বহু-প্রকাশক মানব-লেবেলকৃত ডেটা ছাড়া এটি কোড দিয়ে ঠিক করা সম্ভব নয়।',
+      'ক্যানোনিকাল প্রকাশক-নাম নরমালাইজ করে (২২টি ডোমেইন, Cramér’s V = 0.9862) নেস্টেড গ্রুপ ক্রস-ভ্যালিডেশনে দেখা গেছে: GroupShuffleSplit (29.17%), 5-fold StratifiedGroupKFold মিশ্র ফোল্ড গড় ৭০.১৮% হলেও সম্পূর্ণ পুলড OOF অ্যাকিউরেসি মাত্র ৫০.৫১% (Macro-F1 ৩৫.৮৫%) এবং ২২-ডোমেইন LOGO পুলড OOF ৫০.০১%। মূলধারার পত্রিকাগুলো নিজেদের মধ্যে ৯৩.৪%–৯৮.৬% পেলেও Facebook Page (১,৪২৬টি ভুয়া) ও Earki.com (৫২৭টি স্যাতায়ার) বাদ দিলে অ্যাকিউরেসি ২.৩১% ও ০.১৯%-এ নেমে আসে।',
     bodyEn:
-      'After canonicalizing 22 publisher domains (V = 0.9862), Leave-One-Publisher-Out hits 94.9%–98.7% on held-out mainstream portals, but drops to 2.59% on Facebook Page (1,432 fake) and 0.38% on Earki.com (527 satire; 5-fold StratifiedGroupKFold 69.4%–70.7%). Resolving this requires new multi-publisher human-labeled data (annotation workflow prepared in data/annotations/).',
+      'After canonicalizing 22 publisher domains (V = 0.9862), nested group CV shows GroupShuffleSplit (29.17%), StratifiedGroupKFold 5-fold pooled OOF 50.51% (Macro-F1 35.85%, balanced accuracy 50.53%), and 22-domain LOGO pooled OOF 50.01%: held-out portals score 93.4%–98.6%, while Facebook Page (1,426 dedup fake) drops to 2.31% and Earki.com (527) drops to 0.19%. Multi-publisher human-labeled data is required (templates prepared in data/annotations/).',
   },
   {
     code: 'L2',
     status: 'MITIGATED · NEEDS NEW HUMAN-LABELLED DATA',
     tone: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
-    titleBn: 'শিরোনাম–সংবাদ সামঞ্জস্য (Paired Model + নন-ওভাররাইটিং সতর্কতা)',
-    titleEn: 'Relation–Label Confounding (Paired Model + Calibrated Warning)',
-    stat: 'Paired 98.62% Acc · Stress Flagged 100.0%',
+    titleBn: 'শিরোনাম–সংবাদ সামঞ্জস্য (Paired Model + ৩-স্তর ট্রায়াজ)',
+    titleEn: 'Relation–Label Confounding (Paired Model + 3-State Triage)',
+    stat: 'Paired 98.62% Random · 96.5% Swapped Real Flagged',
     bodyBn:
-      'ডেটাসেটের ৫৩৬টি Unrelated শিরোনামের ৫২৭টিই (৯৮.৩%) Earki.com থেকে আসায় Module B-কে এখন আলাদা Headline TF-IDF, Content TF-IDF ও ৬টি Pairwise + রূপতাত্ত্বিক (Stem) সাদৃশ্য ফিচারসহ Paired মডেলে উন্নীত করা হয়েছে (Random 98.62%, Within-Fake 94.99%)। এছাড়া ভ্যালিডেশন-টিউনড non-overwriting mismatch warning (cutoff 0.42) Synthetic Stress Test-এ ১০০% বদলানো শিরোনাম চিহ্নিত করে এবং মডেলের আউটপুট পরিবর্তন করে না।',
+      'ডেটাসেটের ৫৩৬টি Unrelated শিরোনামের ৫২৭টিই (৯৮.৩২%) Earki.com থেকে আসায়, ফেক ডেটার ভেতরেই ডোমেইন-গ্রুপড মূল্যায়ন করলে অ্যাকিউরেসি ২.২৩%-এ নেমে আসে। তাই শুধু মডেলের ওপর নির্ভর না করে শিরোনাম ও মূল লেখার শব্দ/মূল-শব্দ/সংখ্যা মিল যাচাইসহ ৩-স্তরের ফলাফল (Related / Possibly Unrelated / Insufficient Evidence) দেখানো হয়, যা ২০০টি স্বতন্ত্র Real-বদলানো পরীক্ষায় ৯৬.৫% অসঙ্গতি ধরে (ভুয়া সতর্কতা মাত্র ২.০%)।',
     bodyEn:
-      'Because 527 of 536 Unrelated rows come from Earki.com satire, Module B uses a structured Paired pipeline (98.62% random, 94.99% within-Fake independent eval). A validation-calibrated non-overwriting warning (cutoff 0.42 + Bangla suffix stemming) flags 100.0% of isolated swapped-headline stress tests (2.0% false alarms) while preserving classifier verdicts.',
+      'Because 527 of 536 Unrelated rows (98.32%) come from Earki.com satire, within-Fake domain-grouped evaluation drops to 2.23% even though random within-Fake reaches 94.99%. We therefore combine the paired classifier with Bangla-stem/number overlap diagnostics and 3-way triage (Related / Possibly Unrelated / Insufficient Evidence), flagging 96.5% of 200 swapped Real news pairs at 2.0% false alarm.',
   },
   {
     code: 'L3',
@@ -35,21 +35,21 @@ const LIMITATIONS = [
     titleEn: 'Article Length Disparity (Diagnosed at 82.96% & <25w Guard)',
     stat: 'Median 250 Real vs. 53 Fake · Guard <25 words',
     bodyBn:
-      'শুধুমাত্র শব্দের সংখ্যা (Length-Only Diagnostic) দিয়েই র‍্যান্ডম স্প্লিটে ৮২.৯৬% ও সোর্স-গ্রুপড স্প্লিটে ৫৮.৪০% আলাদা করা যায় (এবং ১৬/৯৪টি লম্বা ভুয়া খবর ভুল করে সত্য হিসেবে চিহ্নিত হয়েছে)। ফিক্সড-লেংথ ট্রাঙ্কেশন অ্যাকিউরেসি কমায় (৯০.৬%–৯১.৯%); তাই পূর্ণ টেক্সট রেখেই ২৫ শব্দের কম ইনপুটে স্বয়ংক্রিয় সতর্কতা যুক্ত করা হয়েছে (পূর্বাভাস না বদলে)।',
+      'শুধুমাত্র শব্দের সংখ্যা (Length-Only Diagnostic) দিয়েই র‍্যান্ডম স্প্লিটে ৮২.৯৬% ও সোর্স-গ্রুপড স্প্লিটে ৫৮.৪০% আলাদা করা যায়; র‍্যান্ডম টেস্টে ১৩/৯৪টি (১৩.৮৩%) এবং টাইম স্প্লিটে ১৪২/৩৯৬টি (৩৫.৮৬%) লম্বা ভুয়া খবর ভুল করে সত্য চিহ্নিত হয় (Word+Char+LSA তুলনামূলক মডেলে টাইম ত্রুটি ১৪.১৪%-এ নেমে আসে)। ট্রাঙ্কেশন অ্যাকিউরেসি কমায় বলে পূর্ণ টেক্সট রেখেই <২৫ শব্দে সতর্কতা দেওয়া হয়।',
     bodyEn:
-      'A length-only baseline reaches 82.96% random accuracy (and 17.02% of long fake articles are misclassified as Real). Truncation lowered accuracy (90.6%–91.9%), so production keeps full text and warns on <25-word snippets without overriding verdicts.',
+      'A length-only baseline reaches 82.96% random accuracy (58.40% source-grouped); 13/94 (13.83%) random long fake articles and 142/396 (35.86%) temporal long fake articles are misclassified as Real by tuned Word LogReg (reduced to 56/396 = 14.14% in Word+Char+LSA benchmark). Truncation hurt accuracy (90.6%–91.9%), so production keeps full text and warns below 25 words.',
   },
   {
     code: 'L4',
     status: 'FIXED',
     tone: 'border-sky-200 bg-sky-50/70 text-sky-950',
-    titleBn: 'ডুপ্লিকেট লিকেজ, ক্যালিব্রেশন ও তারিখ অসঙ্গতি (২০২৬-১২-১৮)',
-    titleEn: 'Duplicate Leakage, Calibration (ECE) & 2026-12-18 Anomaly',
-    stat: 'Article ID 1417 Excluded from Time Split · Platt ECE 0.0104',
+    titleBn: 'ডুপ্লিকেট লিকেজ, ৩-ধাপ নিরপেক্ষ ক্যালিব্রেশন ও ২০২৬-১২-১৮ তারিখ অসঙ্গতি',
+    titleEn: 'Duplicate Leakage, Leak-Free Calibration & 2026-12-18 Anomaly',
+    stat: '3-Way Disjoint Cal · Platt ECE 0.1065 -> 0.0181',
     bodyBn:
-      'স্প্লিটের আগেই ১৩টি ডুপ্লিকেট ও ৩,৯৪৬টি নিয়ার-ডুপ্লিকেট ক্লাস্টার পৃথক করা হয়েছে (নেয়ার-ডুপ্লিকেট স্প্লিটে ৯৬.৪৯%)। Real ফাইলের Article ID 1417-এর অসঙ্গত তারিখ (2026-12-18) অডিট করে মূল ফাইলে অক্ষত রেখেই টাইম-স্প্লিট থেকে বাদ দেওয়া হয়েছে (n=2,447)। Platt Sigmoid ক্যালিব্রেশন ECE 0.0953 থেকে 0.0104-এ কমিয়েছে।',
+      'স্প্লিটের আগেই ১৩টি ডুপ্লিকেট ও ৩,৯৪৬টি নিয়ার-ডুপ্লিকেট ক্লাস্টার পৃথক করা হয়েছে (নেয়ার-ডুপ্লিকেট স্প্লিটে ৯৬.৪৯%)। Article ID 1417-এর অসঙ্গত তারিখ (2026-12-18) মূল ফাইলে অক্ষত রেখেই টাইম-স্প্লিট থেকে বাদ দেওয়া হয়েছে (n=2,447)। ক্যালিব্রেশন লিকেজ দূর করে ৩-ভাগে (train_base/cal_fit/cal_val = ১৯১৩/৬৩৮/৬৩৮) যাচাইয়ে Platt Sigmoid জিতেছে (র‍্যান্ডম ECE ০.১০৬৫ -> ০.০১৮১)। পাশাপাশি বিভ্রান্তিকর ১০০% দেখানো এড়াতে UI স্কোর ৯৯.৯%-এ সীমাবদ্ধ এবং উচ্চ-স্কোর ও ইন-করপাস নমুনা সতর্কতা যুক্ত করা হয়েছে।',
     bodyEn:
-      '13 normalized duplicates and 3,946 near-duplicate clusters (cos>=0.90) are isolated prior to evaluation. Future-dated Article ID 1417 (2026-12-18, Real file) is preserved in raw Excel and excluded cleanly from time holdout. Platt Sigmoid calibration cuts random ECE from 0.0953 to 0.0104.',
+      '13 normalized duplicates and 3,946 near-duplicate clusters (cos>=0.90) are isolated prior to splits, and future-dated Article ID 1417 (2026-12-18) is cleanly excluded from time splits. A strict disjoint 3-way calibration split (train_base/cal_fit/cal_val = 1,913/638/638) promoted Platt Sigmoid to production (random ECE 0.1065 -> 0.0181; time ECE 0.1242 -> 0.0161). To prevent misleading 100% round-ups on 99.5%+ probabilities, UI confidence display is capped at 99.9% with automatic high-score caveats and an in-corpus sample notice.',
   },
   {
     code: 'L5',

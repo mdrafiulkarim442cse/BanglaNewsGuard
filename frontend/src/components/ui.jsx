@@ -101,17 +101,31 @@ export function StatCard({ label, value, sub, tone = 'indigo', icon = 'chart' })
   )
 }
 
+function formatProbLabel(value) {
+  if (value == null || Number.isNaN(value)) return '—'
+  const pct = value * 100
+  if (pct >= 99.9) return '99.9%'
+  if (pct <= 0.1) return '0.1%'
+  return `${pct.toFixed(1)}%`
+}
+
+function clampBarWidth(value) {
+  if (value == null || Number.isNaN(value)) return 0
+  return Math.min(99.5, Math.max(0.5, value * 100))
+}
+
 export function ConfidenceBar({ score }) {
   if (score == null) return <p className="text-sm text-slate-500">Model score not available.</p>
-  const pct = Math.round(score * 100)
+  const ariaPct = Math.min(99, Math.max(1, Math.round(score * 100)))
+  const widthPct = clampBarWidth(score)
   return (
     <div>
       <div className="flex justify-between text-sm font-semibold">
-        <span className="text-slate-700">Model confidence</span>
-        <span className="font-display text-indigo-700">{pct}%</span>
+        <span className="text-slate-700">Model confidence (capped at 99.9%)</span>
+        <span className="font-display text-indigo-700" data-testid="confidence-pct-label">{formatProbLabel(score)}</span>
       </div>
-      <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-slate-200/80" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label="Model confidence">
-        <div className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500 transition-all duration-700" style={{ width: `${pct}%` }}>
+      <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-slate-200/80" role="progressbar" aria-valuenow={ariaPct} aria-valuemin="0" aria-valuemax="100" aria-label="Model confidence">
+        <div className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500 transition-all duration-700" style={{ width: `${widthPct}%` }}>
           <span className="animate-shimmer absolute inset-0" aria-hidden="true" />
         </div>
       </div>
@@ -120,15 +134,15 @@ export function ConfidenceBar({ score }) {
 }
 
 function ProbabilityBar({ label, value, gradient }) {
-  const pct = value != null ? Math.round(value * 100) : null
+  const widthPct = value != null ? clampBarWidth(value) : 0
   return (
     <div>
       <div className="flex justify-between text-sm font-semibold">
         <span className="text-slate-700">{label}</span>
-        <span className="font-display text-slate-900">{pct != null ? `${pct}%` : '—'}</span>
+        <span className="font-display text-slate-900">{formatProbLabel(value)}</span>
       </div>
       <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-200/80">
-        <div className={`h-full rounded-full bg-gradient-to-r ${gradient} transition-all duration-700`} style={{ width: `${pct ?? 0}%` }} />
+        <div className={`h-full rounded-full bg-gradient-to-r ${gradient} transition-all duration-700`} style={{ width: `${widthPct}%` }} />
       </div>
     </div>
   )
@@ -164,13 +178,33 @@ export function ResultCard({ result, modelName }) {
           <ProbabilityBar label="P (Fake) · সম্ভাব্য ভুয়া" value={probs.fake} gradient="from-rose-500 to-orange-400" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          {result.model_version && <span>Model version: <code className="font-mono">{result.model_version}</code></span>}
+          <div className="flex flex-wrap items-center gap-2">
+            {result.model_version && <span>Model version: <code className="font-mono">{result.model_version}</code></span>}
+            {result.model_calibration_method && result.model_calibration_method !== 'none' && (
+              <span className="chip bg-indigo-50 text-indigo-700">
+                Calibrated: {result.model_calibration_method}
+              </span>
+            )}
+          </div>
           {result.prediction_status && (
             <span className={`chip ${result.prediction_status === 'Normal prediction' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
               Status: {result.prediction_status}
             </span>
           )}
         </div>
+        {result.model_score != null && result.model_score >= 0.95 && (
+          <div
+            data-testid="extreme-confidence-note"
+            className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-950"
+          >
+            <p className="font-semibold">
+              নোট: উচ্চ স্কোর (৯৫%+) মানেই শতভাগ নিশ্চয়তা নয় — এটি কেবল প্রশিক্ষণ ডেটার শব্দ-প্যাটার্ন ও দৈর্ঘ্যের সাথে মিল নির্দেশ করে; অদেখা প্রকাশকের সংবাদেও উচ্চ স্কোর ভুল হতে পারে।
+            </p>
+            <p className="mt-0.5 text-indigo-900/85">
+              High score note: Statistical probabilities are capped at 99.9% — even 99.5%+ scores still show ~0.5% errors on unseen test articles and can misclassify unfamiliar publishers.
+            </p>
+          </div>
+        )}
         <p className="flex gap-2.5 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 text-sm leading-relaxed text-amber-900">
           <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <span className="space-y-1">
@@ -195,8 +229,15 @@ export function UncertaintyBanner({ uncertainty }) {
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-600/10 text-amber-700"><Icon name="alert" className="h-5 w-5" /></span>
       <div>
         <p className="font-semibold">Caution: uncertain result — অনিশ্চিত ফলাফল</p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm leading-relaxed">
-          {uncertainty.reasons.map((r) => <li key={r}>{r}</li>)}
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+          {uncertainty.reasons.map((r, idx) => (
+            <li key={r}>
+              <span>{r}</span>
+              {uncertainty.reasons_bn?.[idx] && (
+                <span className="block text-xs text-amber-800">{uncertainty.reasons_bn[idx]}</span>
+              )}
+            </li>
+          ))}
         </ul>
         <p className="mt-2 text-sm">Confidence is not a guarantee of truth. Verify important claims with trusted sources.</p>
       </div>
@@ -217,34 +258,78 @@ export function RelationCard({ relation, mismatchWarning }) {
     )
   }
   const modelVerdict = relation.relation_model_prediction || relation.prediction
-  const isRelated = modelVerdict === 'related'
+  const triage = relation.relation_assessment || (modelVerdict === 'related' ? 'Related' : 'Possibly Unrelated')
+  const isRelatedTriage = triage === 'Related'
+  const isInsufficient = triage === 'Insufficient Evidence'
   const probs = relation.probabilities || {}
   const overlapScore = relation.lexical_overlap_score ?? relation.overlap?.lexical_overlap_score
   const warnActive = Boolean(mismatchWarning?.triggered || relation.possible_mismatch_warning)
+  const matchedTerms = relation.matched_terms || relation.overlap?.matched_terms || []
+  const missingTerms = relation.missing_terms || relation.overlap?.missing_terms || []
+  const matchedDigits = relation.matched_digits || relation.overlap?.matched_digits || []
+  const missingDigits = relation.missing_digits || relation.overlap?.missing_digits || []
+  const headerTone = isInsufficient
+    ? 'bg-gradient-to-r from-slate-600 via-slate-500 to-slate-600'
+    : isRelatedTriage
+      ? 'bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600'
+      : 'bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600'
   return (
     <div className="card overflow-hidden animate-fade-up">
-      <div className={`px-6 py-6 text-white sm:px-7 ${isRelated ? 'bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600' : 'bg-gradient-to-r from-amber-600 via-orange-500 to-amber-600'}`}>
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white/85">
-          <Icon name="doc" className="h-4 w-4" /> Headline–Content Consistency (Paired Model)
+      <div className={`px-6 py-6 text-white sm:px-7 ${headerTone}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white/85">
+            <Icon name="doc" className="h-4 w-4" /> Headline–Content Consistency (Paired Model + Lexical Check)
+          </p>
+          <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">
+            {triage}
+          </span>
+        </div>
+        <p className="mt-2 font-display text-3xl font-extrabold leading-tight">
+          {relation.relation_assessment_bn || relation.display_label}
         </p>
-        <p className="mt-2 font-display text-3xl font-extrabold leading-tight">{relation.display_label}</p>
         <p className="mt-1 text-sm font-medium text-white/90">
-          Model prediction: {isRelated ? 'Related' : 'Unrelated'} · {relation.model_score != null ? `${Math.round(relation.model_score * 100)}% model confidence` : ''}
+          Combined Assessment: {triage} · Paired model: {modelVerdict === 'related' ? 'Related' : 'Unrelated'} ({relation.model_score != null ? `${formatProbLabel(relation.model_score)} confidence` : ''})
         </p>
       </div>
       <div className="space-y-4 p-6 sm:p-7">
         <ProbabilityBar label="P (Related) · সম্পর্কিত" value={probs.related} gradient="from-indigo-500 to-violet-400" />
         <ProbabilityBar label="P (Unrelated) · অসম্পর্কিত" value={probs.unrelated} gradient="from-amber-500 to-orange-400" />
         {relation.overlap?.sufficient_inputs && (
-          <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
-            Lexical overlap score: <strong>{overlapScore != null ? `${Math.round(overlapScore * 100)}%` : '—'}</strong>
-            {' · '}<strong>{Math.round((relation.overlap.word_overlap || 0) * 100)}%</strong> words
-            {relation.overlap.stem_overlap != null && (
-              <>
-                {' · '}<strong>{Math.round(relation.overlap.stem_overlap * 100)}%</strong> stems
-              </>
+          <div className="space-y-2 rounded-xl bg-slate-50 px-3.5 py-3 text-xs text-slate-700">
+            <div>
+              Lexical overlap score: <strong>{overlapScore != null ? `${Math.round(overlapScore * 100)}%` : '—'}</strong>
+              {' · '}<strong>{Math.round((relation.overlap.word_overlap || 0) * 100)}%</strong> words
+              {relation.overlap.stem_overlap != null && (
+                <>
+                  {' · '}<strong>{Math.round(relation.overlap.stem_overlap * 100)}%</strong> stems
+                </>
+              )}
+              {' · '}<strong>{Math.round((relation.overlap.char3_overlap || 0) * 100)}%</strong> character roots
+            </div>
+            {(matchedTerms.length > 0 || missingTerms.length > 0) && (
+              <div className="grid gap-2 pt-1 sm:grid-cols-2">
+                <div>
+                  <span className="font-semibold text-emerald-700">Matched headline terms:</span>{' '}
+                  <span>{matchedTerms.length ? matchedTerms.join(', ') : 'None'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-amber-800">Unmatched headline terms:</span>{' '}
+                  <span>{missingTerms.length ? missingTerms.join(', ') : 'None'}</span>
+                </div>
+              </div>
             )}
-            {' · '}<strong>{Math.round((relation.overlap.char3_overlap || 0) * 100)}%</strong> character roots
+            {(matchedDigits.length > 0 || missingDigits.length > 0) && (
+              <div className="text-[11px] text-slate-600">
+                {matchedDigits.length > 0 && <span className="mr-3"><strong>Matched numbers:</strong> {matchedDigits.join(', ')}</span>}
+                {missingDigits.length > 0 && <span className="text-amber-800"><strong>Unmatched numbers:</strong> {missingDigits.join(', ')}</span>}
+              </div>
+            )}
+          </div>
+        )}
+        {(relation.assessment_reason_bn || relation.assessment_reason) && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs leading-relaxed text-slate-700">
+            {relation.assessment_reason_bn && <p className="font-medium text-slate-900">{relation.assessment_reason_bn}</p>}
+            {relation.assessment_reason && <p className="mt-1 text-slate-600">{relation.assessment_reason}</p>}
           </div>
         )}
         {warnActive && (
@@ -257,10 +342,8 @@ export function RelationCard({ relation, mismatchWarning }) {
             </div>
           </div>
         )}
-        <p className="text-sm leading-relaxed text-slate-600">
-          {isRelated
-            ? 'The trained classifier predicts the headline and article style/context are related. This says nothing about factual truth.'
-            : 'The trained classifier predicts the headline and article do not match. Treat the headline claim with extra caution.'}
+        <p className="text-xs leading-relaxed text-slate-500">
+          Lexical &amp; morphological stem overlap captures word/root consistency only — paraphrased headlines or synonyms can still match in meaning without exact word overlap, and Relatedness never proves factual truth.
         </p>
       </div>
     </div>

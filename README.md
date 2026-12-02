@@ -13,56 +13,55 @@ era — superseded by the completion report where it conflicts),
 (current state, 2026-12-02),
 [`docs/DATASET_AUDIT.md`](docs/DATASET_AUDIT.md),
 [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md),
+[`docs/UPGRADE_AUDIT.md`](docs/UPGRADE_AUDIT.md),
+[`docs/ML_METHODOLOGY.md`](docs/ML_METHODOLOGY.md),
+[`docs/MODEL_EVALUATION.md`](docs/MODEL_EVALUATION.md),
+[`docs/DATASET_LIMITATIONS.md`](docs/DATASET_LIMITATIONS.md),
+[`docs/UPGRADE_CHANGELOG.md`](docs/UPGRADE_CHANGELOG.md),
+[`docs/TEST-REPORT.md`](docs/TEST-REPORT.md),
 [`TEST-REPORT.md`](TEST-REPORT.md).
 Title-defense & final-defense packages: [`docs/title-defense/`](docs/title-defense/),
 [`docs/final-defense/`](docs/final-defense/).
 
-## Status — 2026-12-02 (version 0.2.0, Priority 1–3 Reliability Upgrade)
+## Status — 2026-12-03 (version 0.2.0-upgrade, Reliability, Leak-Free Calibration & Explainability)
 
-**Complete for local use.** The real dataset is present, validation-tuned
-production models (`fake-real-v2` and `relation-paired-v2`) are trained on
-real data, full dataset/bias/calibration optimizations are complete, the app runs
-end-to-end across `5` verified `.joblib` artifacts, and **94 automated checks pass**.
+**Complete for local CPU use.** The real dataset is preserved unmodified in `data/raw/`, leak-free 3-way calibrated production (`fake-real-v3-sigmoid`) and paired relation (`relation-paired-v2`) models are trained and verified, and full audit/evaluation/UI/test upgrades are complete.
 
 - **Dataset:** BanglaFakeNews2025 v3, 4,000 rows (2,000 Real / 2,000 Fake;
   3,987 deduplicated; **22 canonical domains**, **Cramér's V = 0.9862**;
   **43 canonical sources**, Cramér's V = 0.7553), audited — see
   [`docs/DATASET_AUDIT.md`](docs/DATASET_AUDIT.md) and
-  `backend/ml/reports/dataset_statistics.csv`.
-- **Module A (Fake/Real, `fake-real-v2`):** Word (1–2g) TF-IDF +
-  validation-tuned Logistic Regression (`C=3.0` selected on inner validation),
-  **95.11% accuracy / 95.11% Macro-F1** on random stratified holdout (`n=798`),
-  **96.49%** on near-duplicate-grouped (`n=797`), and **87.41%** on time-based
-  holdout excluding anomalous `Article ID 1417` (`n=2,447`; `87.42%` with `1417`).
-  `Platt Sigmoid` calibration reaches **95.49%** random (`ECE = 0.0104`, `Brier = 0.0336`)
-  and `Isotonic` calibration reaches **0.0000 ECE** on validation (`Brier = 0.0176`);
-  Word+Char LogReg reaches **95.86%** random / **89.50%** time; Linear SVM reaches
-  **95.61%** random / **90.68%** time.
-- **Module B (Paired Relation, `relation-paired-v2`):** Separate Headline TF-IDF (`8k`)
+  [`docs/DATASET_LIMITATIONS.md`](docs/DATASET_LIMITATIONS.md).
+- **Module A (Fake/Real, `fake-real-v3-sigmoid` promoted):** Word (1–2g) TF-IDF +
+  group-aware validation-tuned Logistic Regression (`C=3.0`) calibrated cleanly via **Platt Sigmoid (`cv=5`)**
+  after a **strictly disjoint 3-way study (`train_base=1,913 / cal_fit=638 / cal_val=638`, zero overlap)**
+  verified lower LogLoss (`0.1020` vs raw `0.1979`) and dropped Random **ECE `0.1065` -> `0.0181`**
+  (Brier `0.0525 -> 0.0364`, Random Acc `95.24%`) and Time **ECE `0.1242` -> `0.0161`**
+  (Time Acc `98.45%` under clean base split, `87.41%` tuned Word LogReg on temporal split `n=2,447`).
+  **CPU Semantic Benchmark (`logreg_word_char_lsa`, `TruncatedSVD(64)`):** reaches **`95.24%` Random / `92.40%` Temporal**
+  and lowers temporal Long-Fake misses (`35.86% -> 14.14%`). GPU Transformer Colab script: [`ml/colab_banglabert_experiment.py`](ml/colab_banglabert_experiment.py).
+- **Module B (Paired Relation, `relation-paired-v2` + 3-Way Triage):** Separate Headline TF-IDF (`8k`)
   + Content TF-IDF (`16k`) + `6` Bangla-stemmed & lexical pairwise similarity features
-  + balanced LogReg (`C=2.0`): **98.62% accuracy / 97.04% Macro-F1** (`97.23%` balanced
-  accuracy) randomly, and **94.99% accuracy / 96.28% balanced accuracy** when evaluated
-  independently strictly inside `Fake` articles (`n=399`). Returns non-overwriting
-  `relation_model_prediction`, `lexical_overlap_score`, `possible_mismatch_warning`
-  (`0.42` validation cutoff, flagging `100.0%` of isolated synthetic swaps at `2.0%` false
-  alarm), and `6` explicit `prediction_status` indicators (`conf < 0.55`, `OOV > 0.50`, `< 25w`).
-  `possible_mismatch_warning`, and `uncertainty_warning`.
-- **Priority 1–3 Honest Limitations:** On a canonical source-grouped split
-  (`n=2,036`), Module A collapses to **29.17% accuracy** (`49.57%` balanced
-  acc, `22.92%` Macro-F1); `Leave-One-Publisher-Out` drops to **2.59%** on
-  withheld `Facebook Page` (`1,426` Fake) and **0.38%** on withheld `Earki.com`
-  (`527` Fake, which accounts for **98.3% of all `Unrelated` rows**). `StratifiedGroupKFold(5)`
-  averages **69.41%–70.69%** (`43.23%–45.10%` Macro-F1), while Long-Fake False-Real errors
-  drop from `72.98%` (truncated) / `35.86%` (`Prod v2`) to `21.72%` (`LinearSVC` time)
-  alongside explicit `<25`-word cautions. See `docs/PROJECT_LIMITATIONS.md`, `/methodology`, and `/limitations`.
-- **Tests:** `38` pytest + `41` live integration + `15` browser checks =
-  **94 passed, 0 failed** (0 lint errors/warnings, 0 Vite chunk warnings; see `TEST-REPORT.md`).
+  + balanced LogReg: **98.62% random / 97.04% Macro-F1** (`98.75%` / `97.32%` with CPU LSA cosine).
+  Emits non-overwriting 3-way **`relation_assessment` (`Related` | `Possibly Unrelated` | `Insufficient Evidence`)**
+  with matched & missing headline key terms/digits (`96.5%` detection on 200 isolated swapped-Real articles
+  at `2.0%` false alarm; `100.0%` on 50-pair stress suite) alongside bilingual `explanation_summary_en` / `explanation_summary_bn`.
+- **Honest Generalization Limits (`docs/MODEL_EVALUATION.md`):** On canonical `GroupShuffleSplit`
+  (`n=2,036`), Module A drops to **29.17%** (`22.92%` Macro-F1); nested `StratifiedGroupKFold(5)`
+  yields `70.18%` mixed-fold mean vs **50.51% pooled OOF** (`35.85%` Macro-F1, `3,987` rows),
+  and 22-domain nested `LOGO` pooled OOF is **50.01%** (`Facebook Page = 2.31%`, `Earki.com = 0.19%`).
+  Domain-grouped `within_fake` (`2.23%`) confirms `Earki.com` (`527/536` `Unrelated`) saturation.
+  See [`docs/PROJECT_LIMITATIONS.md`](docs/PROJECT_LIMITATIONS.md), `/methodology`, and `/limitations`.
 - **Vercel:** prepared but **not deployed** — no live URL exists yet.
   See `docs/DEPLOYMENT_GUIDE.md`.
 
 ## What the app does
 
-A user pastes a Bangla news headline and the full article. The system
+A user loads an alternating real sample directly from the original Fake/Real
+datasets (`Load Sample` / `Next Sample`: 1st click = Fake News Dataset,
+2nd click = Real News Dataset, non-repeating random draw per pool with separate
+`Dataset Source` and `Ground Truth` indicators alongside all 10 preserved
+dataset columns) or pastes any custom Bangla headline and article. The system
 independently returns:
 
 1. **Fake/Real assessment** — `সম্ভাব্য ভুয়া` (fake-like) or
@@ -141,6 +140,9 @@ banglanewsguard/
 │                        title-defense/, and final-defense/
 ├── scripts/             run_integration_tests.py, Windows .bat/.ps1 helpers
 ├── api/                 Vercel ASGI entry + slim requirements
+├── mcp_server.py        MCP server (FastMCP: analyze_news, metrics,
+│                        health, history, statistics)
+├── mcp/                 MCP setup guide + requirements
 └── start.bat            one-click Windows start
 ```
 
@@ -180,6 +182,8 @@ the ML code, never re-implemented. SQLite history in `backend/data/app.db`
 (or the path in `BNG_DB_PATH`).
 
 Endpoints: `GET /api/health`, `GET /api/model/metrics`,
+`GET /api/samples/status` (and `/info`), `GET /api/samples/random`,
+`POST /api/samples/next` (alternating non-repeating Fake/Real dataset sampler),
 `POST /api/analyze` (201, returns both models + explanations +
 uncertainty), `GET /api/history`, `GET /api/history/{id}`,
 `DELETE /api/history/{id}`, `DELETE /api/history`,
@@ -214,7 +218,7 @@ numbers. The Methodology page shows the live metrics from
 `/api/model/metrics`.
 
 Verification 2026-12-03: `npm.cmd --prefix frontend run build` → **passed**
-in `466ms` (`React.lazy` code-split: `299.57 kB` main chunk, `369.29 kB` async Dashboard, **0 chunk warnings**). `npm.cmd --prefix frontend run lint` → **0 errors, 0 warnings** (`19` files, `104` rules).
+in `464ms` (`React.lazy` code-split: `300.82 kB` main chunk, `369.29 kB` async Dashboard, **0 chunk warnings**). `npm.cmd --prefix frontend run lint` → **0 errors, 0 warnings** (`19` files, `104` rules).
 
 ## Deploy on Vercel (free Hobby tier) — prepared, not deployed
 
@@ -241,21 +245,39 @@ the Vercel dashboard and redeploy once. History does **not** persist
 on Vercel (ephemeral `/tmp` filesystem). Full details:
 [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md).
 
-## Tests — 2026-12-02 (see `TEST-REPORT.md`)
+## Tests — 2026-12-03 (see `TEST-REPORT.md`)
 
-- Unit tests: **38 passed** (`pytest backend/tests/test_api.py
-  tests/test_ml_pipeline.py tests/test_explainability.py tests/test_relation_stress.py tests/test_ultimate_verification.py`).
+- Unit tests: **42 passed** (`pytest backend/tests/test_api.py
+  tests/test_ml_pipeline.py tests/test_explainability.py tests/test_relation_stress.py tests/test_ultimate_verification.py tests/test_sample_loader.py`).
 - Live integration (`python scripts/run_integration_tests.py`):
-  no-model mode 14 passed, real-model mode 27 passed — headline-only,
-  content-only, headline+content and a real fake article all return
-  201 real predictions with both models, non-overwriting §4D fields
-  (`relation_model_prediction`, `lexical_overlap_score`,
-  `possible_mismatch_warning`, `uncertainty_warning`), explanations, and uncertainty;
-  empty/long/wrong-type inputs 422; no-model analyze 503; history +
-  statistics consistent; rate limit 429.
+  no-model mode `14` passed, real-model mode `30` passed (`44` total) — including
+  headline-only, content-only, headline+content, real fake article,
+  `GET /api/samples/status` (`2,000` Fake + `2,000` Real), alternating
+  `Fake -> Real -> Fake -> Real` sample draws, and sample-to-`/api/analyze` round-trip.
 - Browser checks (Playwright Chromium, 390×844 mobile + 1280×860
-  desktop): **15 passed**, including real Analyzer form submits, Bangla/English toggle, `prediction_status` OOV + short-input warnings, non-overwriting lexical overlap card, Methodology, Limitations (§15 statuses), References, Dashboard, History Clear, and 0 JS errors.
-- **Total: 94 passed, 0 failed** (`0` lint warnings, `0` build warnings).
+  desktop): **17 passed**, including alternating sample loader (`Load Sample` ->
+  `Next Sample` 4-click Fake/Real sequence + page refresh + Predict with separate
+  Ground Truth card), Bangla/English toggle, `prediction_status` OOV + short-input
+  warnings, non-overwriting lexical overlap card, Methodology, Limitations, References,
+  Dashboard, History Clear, and 0 JS errors.
+- **Total: 103 passed, 0 failed** (`0` lint warnings, `0` build warnings).
+
+## MCP server (for AI assistants)
+
+`mcp_server.py` exposes the same trained models to MCP clients
+(Claude Desktop, VS Code) as tools — `analyze_news`,
+`get_model_metrics`, `get_health`, `get_history`, `get_statistics` —
+reusing the FastAPI backend's `Predictor` and SQLite history, with
+nothing retrained. Setup:
+
+```powershell
+pip install -r ml/requirements.txt
+pip install -r backend/requirements.txt
+pip install -r mcp/requirements.txt
+python mcp_server.py
+```
+
+Full guide (Claude Desktop + VS Code config): [`mcp/README.md`](mcp/README.md).
 
 ## Dataset citation
 

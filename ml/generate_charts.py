@@ -507,10 +507,11 @@ def _clean_feature_label(raw_name: str) -> str:
 
 
 def _extract_top_features(pipe, n: int = 10):
-    vec = pipe.named_steps.get("features") or pipe.named_steps.get("tfidf")
-    clf = pipe.named_steps["clf"]
+    from ml.explain import _pipeline_feature_step, _unwrap_linear_estimator
+
+    vec = _pipeline_feature_step(pipe)
+    coefs, _classes, _is_svm = _unwrap_linear_estimator(pipe)
     names = vec.get_feature_names_out()
-    coefs = clf.coef_[0]
     top_pos_idx = np.argsort(coefs)[-n:][::-1]
     top_neg_idx = np.argsort(coefs)[:n]
     pos = [(_clean_feature_label(str(names[i])), float(coefs[i])) for i in top_pos_idx]

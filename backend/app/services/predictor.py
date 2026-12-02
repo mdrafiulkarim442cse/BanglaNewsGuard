@@ -56,6 +56,8 @@ class Predictor:
         self.relation_model_version: str | None = None
         self.fake_real_meta: dict = {}
         self.relation_meta: dict = {}
+        self.loaded_artifact_name: str | None = None
+        self.loaded_relation_artifact_name: str | None = None
         self.loaded = False
         self.relation_loaded = False
         self.error: str | None = None
@@ -74,6 +76,7 @@ class Predictor:
                     meta = _read_metadata(path.parent / (path.stem + ".metadata.json"))
                 self.fake_real_meta = meta
                 self.model_version = meta.get("model_version") or meta.get("version")
+                self.loaded_artifact_name = path.name
                 loaded_fr = True
                 logger.info("Fake/Real model loaded from %s", path.name)
                 break
@@ -95,6 +98,7 @@ class Predictor:
                     meta = _read_metadata(rpath.parent / (rpath.stem + ".metadata.json"))
                     self.relation_meta = meta
                     self.relation_model_version = meta.get("model_version") or meta.get("version")
+                    self.loaded_relation_artifact_name = rpath.name
                     self.relation_loaded = True
                     logger.info("Relation model loaded from %s.", rpath.name)
                     break
@@ -115,6 +119,8 @@ class Predictor:
         result = predict_all(headline, content, self.fake_real_model, self.relation_model)
         result["model"] = self.model_name
         result["model_version"] = self.model_version
+        hp = (self.fake_real_meta or {}).get("hyperparameters", {})
+        result["model_calibration_method"] = hp.get("calibration_method", "none")
         if self.relation_model is not None:
             result["relation_model"] = self.model_name
             result["relation_model_version"] = self.relation_model_version

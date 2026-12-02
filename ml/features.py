@@ -9,10 +9,12 @@ from __future__ import annotations
 import re
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics.pairwise import paired_cosine_distances
 from sklearn.pipeline import FeatureUnion, Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import Normalizer, StandardScaler
 
 from ml.preprocess import clean_bangla_text
 
@@ -91,17 +93,32 @@ def strip_bangla_inflections(token: str) -> str:
     return t
 
 
+_BANGLA_KEYTERM_STOPWORDS = {
+    "ও", "এবং", "আর", "বা", "কিন্তু", "তবে", "যে", "যা", "যার", "যাদের",
+    "এই", "সেই", "ওই", "তা", "তাই", "তার", "তাদের", "তিনি", "তাঁর",
+    "হয়", "হয়েছে", "হবে", "হয়ে", "হলো", "হল", "করা", "করে", "করেছে",
+    "করেন", "বলেন", "বলেছেন", "জানান", "জানিয়েছেন", "নিয়ে", "থেকে", "জন্য",
+    "সাথে", "সঙ্গে", "মধ্যে", "দিয়ে", "পরে", "আগে", "কাছে", "উপর", "প্রতি",
+    "না", "নয়", "নেই", "ছিল", "ছিলেন", "আছে", "আছেন", "একটি", "এক",
+}
+
+
 def compute_lexical_overlap_metrics(headline: str | None, content: str | None) -> dict:
     """Compute surface, morphological stem, character-3gram, bigram, and entity overlap.
 
     Returns ``word_overlap``, ``stem_overlap``, ``char3_overlap``, ``bigram_overlap``,
-    ``digit_entity_match``, ``short_headline``, and composite ``lexical_overlap_score``
+    ``digit_entity_match``, ``short_headline``, ``matched_terms``, ``missing_terms``,
+    ``matched_digits``, ``missing_digits``, and composite ``lexical_overlap_score``
     without altering any classifier prediction.
     """
     h_clean = clean_bangla_text(headline or "")
     c_clean = clean_bangla_text(content or "")
     ht = _TOKEN_RE.findall(h_clean)
     ct = _TOKEN_RE.findall(c_clean)
+    h_digits = sorted(set(_DIGIT_RE.findall(h_clean)))
+    c_digits_set = set(_DIGIT_RE.findall(c_clean))
+    matched_digits = [d for d in h_digits if d in c_digits_set][:8]
+    missing_digits = [d for d in h_digits if d not in c_digits_set][:8]
     if len(ht) < 2 or len(ct) < 10:
         return {
             "sufficient_inputs": False,
@@ -114,6 +131,10 @@ def compute_lexical_overlap_metrics(headline: str | None, content: str | None) -
             "bigram_overlap": None,
             "digit_entity_match": None,
             "lexical_overlap_score": None,
+            "matched_terms": [],
+            "missing_terms": [],
+            "matched_digits": matched_digits,
+            "missing_digits": missing_digits,
         }
     hs, cs = set(ht), set(ct)
     word_ov = len(hs & cs) / len(hs)
@@ -121,6 +142,22 @@ def compute_lexical_overlap_metrics(headline: str | None, content: str | None) -
     h_stems = {strip_bangla_inflections(w) for w in hs}
     c_stems = {strip_bangla_inflections(w) for w in cs}
     stem_ov = len(h_stems & c_stems) / len(h_stems) if h_stems else 0.0
+
+    # Ordered human-readable key headline terms present/missing in body
+    matched_terms: list[str] = []
+    missing_terms: list[str] = []
+    seen_disp: set[str] = set()
+    for w in ht:
+        if w in seen_disp or w in _BANGLA_KEYTERM_STOPWORDS or len(w) < 2:
+            continue
+        seen_disp.add(w)
+        stem_w = strip_bangla_inflections(w)
+        if w in cs or stem_w in c_stems:
+            if len(matched_terms) < 12:
+                matched_terms.append(w)
+        else:
+            if len(missing_terms) < 12:
+                missing_terms.append(w)
 
     hb = set(zip(ht, ht[1:])) if len(ht) >= 2 else set()
     cb = set(zip(ct, ct[1:])) if len(ct) >= 2 else set()
@@ -130,9 +167,8 @@ def compute_lexical_overlap_metrics(headline: str | None, content: str | None) -
     c3 = {w[i:i + 3] for w in ct for i in range(max(1, len(w) - 2))}
     c3_ov = (len(h3 & c3) / len(h3)) if h3 else 0.0
 
-    h_digits = set(_DIGIT_RE.findall(h_clean))
-    c_digits = set(_DIGIT_RE.findall(c_clean))
-    digit_match = round(float(len(h_digits & c_digits) / len(h_digits)), 4) if h_digits else None
+    h_digits_set = set(h_digits)
+    digit_match = round(float(len(h_digits_set & c_digits_set) / len(h_digits_set)), 4) if h_digits_set else None
 
     score = round(float(0.30 * word_ov + 0.25 * stem_ov + 0.35 * c3_ov + 0.10 * bi_ov), 4)
     return {
@@ -146,6 +182,10 @@ def compute_lexical_overlap_metrics(headline: str | None, content: str | None) -
         "bigram_overlap": round(float(bi_ov), 4),
         "digit_entity_match": digit_match,
         "lexical_overlap_score": score,
+        "matched_terms": matched_terms,
+        "missing_terms": missing_terms,
+        "matched_digits": matched_digits,
+        "missing_digits": missing_digits,
     }
 
 
@@ -370,3 +410,110 @@ def make_paired_relation_pipeline(C: float = 1.0, seed: int = 42) -> Pipeline:
             ),
         ),
     ])
+
+
+class PairLsaSemanticTransformer(BaseEstimator, TransformerMixin):
+    """CPU-lightweight LSA (TruncatedSVD) semantic cosine & concept features for (headline, content) pairs."""
+
+    def __init__(self, n_components: int = 96, random_state: int = 42):
+        self.n_components = n_components
+        self.random_state = random_state
+
+    def fit(self, X, y=None):
+        pairs = [_extract_pair(item) for item in X]
+        combined = [f"{h} {c}".strip() for h, c in pairs]
+        self.vec_ = TfidfVectorizer(
+            preprocessor=None,
+            token_pattern=TOKEN_PATTERN,
+            ngram_range=(1, 2),
+            max_features=20000,
+            min_df=2,
+            sublinear_tf=True,
+        )
+        Z = self.vec_.fit_transform(combined)
+        n_comp = max(2, min(int(self.n_components), max(2, min(Z.shape[0] - 1, Z.shape[1] - 1))))
+        self.svd_ = TruncatedSVD(n_components=n_comp, random_state=self.random_state)
+        self.svd_.fit(Z)
+        self.norm_ = Normalizer(copy=False)
+        return self
+
+    def transform(self, X):
+        pairs = [_extract_pair(item) for item in X]
+        heads = [h for h, _ in pairs]
+        bodies = [c for _, c in pairs]
+        zh = self.norm_.transform(self.svd_.transform(self.vec_.transform(heads)))
+        zc = self.norm_.transform(self.svd_.transform(self.vec_.transform(bodies)))
+        lsa_cos = 1.0 - paired_cosine_distances(zh, zc)
+        return lsa_cos.reshape(-1, 1)
+
+    def get_feature_names_out(self, input_features=None):
+        return np.array(["lsa_semantic_cosine"], dtype=object)
+
+
+def make_word_char_lsa_features(
+    *,
+    max_word_features: int = 20000,
+    max_char_features: int = 15000,
+    lsa_components: int = 120,
+    seed: int = 42,
+) -> FeatureUnion:
+    """Sparse word + char_wb TF-IDF combined with CPU TruncatedSVD semantic concept features."""
+    return FeatureUnion([
+        (
+            "word",
+            TfidfVectorizer(
+                preprocessor=clean_bangla_text,
+                token_pattern=TOKEN_PATTERN,
+                ngram_range=(1, 2),
+                max_features=max_word_features,
+                min_df=2,
+                sublinear_tf=True,
+            ),
+        ),
+        (
+            "char",
+            TfidfVectorizer(
+                preprocessor=clean_bangla_text,
+                analyzer="char_wb",
+                ngram_range=(3, 5),
+                max_features=max_char_features,
+                min_df=3,
+                sublinear_tf=True,
+            ),
+        ),
+        (
+            "lsa",
+            Pipeline([
+                (
+                    "tfidf",
+                    TfidfVectorizer(
+                        preprocessor=clean_bangla_text,
+                        token_pattern=TOKEN_PATTERN,
+                        ngram_range=(1, 2),
+                        max_features=max_word_features,
+                        min_df=2,
+                        sublinear_tf=True,
+                    ),
+                ),
+                ("svd", TruncatedSVD(n_components=lsa_components, random_state=seed)),
+                ("scaler", StandardScaler()),
+            ]),
+        ),
+    ])
+
+
+def make_paired_relation_lsa_features(lsa_components: int = 96, seed: int = 42) -> FeatureUnion:
+    """Paired relation features plus CPU TruncatedSVD headline-body latent semantic similarity."""
+    base_union = make_paired_relation_features()
+    return FeatureUnion(
+        base_union.transformer_list
+        + [
+            (
+                "lsa_similarity",
+                Pipeline([
+                    ("lsa_cos", PairLsaSemanticTransformer(n_components=lsa_components, random_state=seed)),
+                    ("scaler", StandardScaler()),
+                ]),
+            ),
+        ]
+    )

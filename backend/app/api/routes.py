@@ -8,16 +8,20 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
+    DatasetSampleResponse,
     HealthResponse,
     HistoryItem,
     HistoryResponse,
     ModelMetricsResponse,
+    NextSampleRequest,
+    SampleStatusResponse,
     StatisticsResponse,
 )
 from ..services.history import (
@@ -29,6 +33,7 @@ from ..services.history import (
     save_analysis,
 )
 from ..services.predictor import ModelNotLoadedError
+from ..services.sample_loader import EmptyDatasetError
 
 router = APIRouter()
 
@@ -90,11 +95,12 @@ def model_metrics(request: Request):
         models={
             "fake_real": {"loaded": True, "model": predictor.model_name,
                           "version": predictor.model_version,
-                          "production_artifact": "fake_real_production.joblib",
+                          "production_artifact": getattr(predictor, "loaded_artifact_name", None) or "fake_real_production.joblib",
+                          "calibration_method": ((predictor.fake_real_meta or {}).get("hyperparameters") or {}).get("calibration_method", "none"),
                           "artifact_sha256_prefix": fr_sha[:16] if fr_sha else None},
             "relation": {"loaded": predictor.relation_loaded,
                          "version": predictor.relation_model_version,
-                         "production_artifact": "headline_consistency.joblib",
+                         "production_artifact": getattr(predictor, "loaded_relation_artifact_name", None) or "headline_consistency.joblib",
                          "artifact_sha256_prefix": rel_sha[:16] if rel_sha else None},
         },
         evaluation={
@@ -144,6 +150,7 @@ def analyze(payload: AnalyzeRequest, request: Request):
         probabilities=result["probabilities"],
         model=result["model"],
         model_version=result["model_version"],
+        model_calibration_method=result.get("model_calibration_method"),
         prediction_status=result.get("prediction_status", "Normal prediction"),
         prediction_statuses=result.get("prediction_statuses", ["Normal prediction"]),
         requires_verification=True,
@@ -158,6 +165,8 @@ def analyze(payload: AnalyzeRequest, request: Request):
         possible_mismatch_warning=result.get("possible_mismatch_warning"),
         explanation_fake_real=result.get("explanation_fake_real"),
         explanation_relation=result.get("explanation_relation"),
+        explanation_summary_en=result.get("explanation_summary_en"),
+        explanation_summary_bn=result.get("explanation_summary_bn"),
         uncertainty=result.get("uncertainty"),
         uncertainty_warning=result.get("uncertainty_warning"),
     )
@@ -230,3 +239,49 @@ def clear_history(request: Request):
 def statistics(request: Request):
     with request.app.state.session_factory() as session:
         return StatisticsResponse(**get_statistics(session))
+
+
+@router.get("/samples/info", response_model=SampleStatusResponse)
+@router.get("/samples/status", response_model=SampleStatusResponse)
+def samples_status(request: Request):
+    loader = request.app.state.sample_loader
+    return SampleStatusResponse(**loader.status())
+
+
+@router.get("/samples/random", response_model=DatasetSampleResponse)
+def random_dataset_sample(
+    request: Request,
+    dataset_type: Optional[Literal["fake", "real"]] = Query(default=None),
+    last_type: Optional[Literal["fake", "real"]] = Query(default=None),
+    reset: bool = Query(default=False),
+):
+    """Return one random non-repeating sample, alternating Fake -> Real by default."""
+    loader = request.app.state.sample_loader
+    if reset:
+        loader.reset_server_cycle()
+    try:
+        sample = loader.select_sample(
+            dataset_type=dataset_type,
+            last_type=last_type,
+            use_server_state=True,
+        )
+    except EmptyDatasetError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return DatasetSampleResponse(**sample)
+
+
+@router.post("/samples/next", response_model=DatasetSampleResponse)
+def next_alternating_sample(payload: NextSampleRequest, request: Request):
+    """Return the next random alternating dataset sample using caller's seen indices."""
+    loader = request.app.state.sample_loader
+    try:
+        sample = loader.select_sample(
+            dataset_type=payload.dataset_type,
+            last_type=payload.last_type,
+            seen_fake_indices=payload.seen_fake_indices,
+            seen_real_indices=payload.seen_real_indices,
+            use_server_state=False,
+        )
+    except EmptyDatasetError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return DatasetSampleResponse(**sample)

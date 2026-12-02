@@ -100,9 +100,10 @@ export default function Methodology() {
       <section className="card p-6">
         <h2 className="font-display text-lg font-bold text-slate-900">Production Models, Artifacts & Validation-Derived Thresholds</h2>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600">
-          <li><strong>Module A — Fake/Real (production):</strong> Word (1–2g) TF-IDF (<code className="rounded bg-slate-100 px-1">[\w\u0980-\u09FF]+</code>) + validation-tuned Logistic Regression (<code className="rounded bg-slate-100 px-1">C = 3.0</code>, version <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.version || 'fake-real-v2'}</code>, SHA <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.artifact_sha256_prefix || 'verified'}</code>).</li>
-          <li><strong>Module B — Paired Consistency (production):</strong> Separate Headline TF-IDF + Content TF-IDF + 6 Pairwise &amp; Bangla-stem Similarity features + balanced LogReg (<code className="rounded bg-slate-100 px-1">C = 2.0</code>, <code className="rounded bg-slate-100 px-1">{data?.models?.relation?.version || 'relation-paired-v2'}</code>).</li>
-          <li><strong>Validation-Calibrated Thresholds (§6 &amp; §7):</strong> confidence cutoff <code className="rounded bg-slate-100 px-1">{thresholds?.confidence_threshold ?? 0.55}</code>, OOV cutoff <code className="rounded bg-slate-100 px-1">{thresholds?.oov_threshold ?? 0.5}</code>, short input &lt; <code className="rounded bg-slate-100 px-1">{thresholds?.short_input_words ?? 25}</code> words, composite overlap cutoff <code className="rounded bg-slate-100 px-1">{thresholds?.overlap_threshold ?? 0.42}</code>.</li>
+          <li><strong>Module A — Fake/Real (production):</strong> Word (1–2g) TF-IDF (<code className="rounded bg-slate-100 px-1">[\w\u0980-\u09FF]+</code>) + validation-tuned Logistic Regression (<code className="rounded bg-slate-100 px-1">C = 3.0</code>) calibrated via <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.calibration_method || 'sigmoid'}</code> (version <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.version || 'fake-real-v3-sigmoid'}</code>, SHA <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.artifact_sha256_prefix || 'verified'}</code>).</li>
+          <li><strong>Module B — Paired Consistency (production):</strong> Separate Headline TF-IDF + Content TF-IDF + 6 Pairwise &amp; Bangla-stem Similarity features + balanced LogReg (<code className="rounded bg-slate-100 px-1">{data?.models?.relation?.version || 'relation-paired-v2'}</code>) paired with 3-state triage (<code className="rounded bg-slate-100 px-1">Related</code> / <code className="rounded bg-slate-100 px-1">Possibly Unrelated</code> / <code className="rounded bg-slate-100 px-1">Insufficient Evidence</code>).</li>
+          <li><strong>CPU Dense Semantic Baseline &amp; Cloud GPU Script:</strong> Word+Char TF-IDF + <code className="rounded bg-slate-100 px-1">TruncatedSVD(64)</code> LSA benchmarked cleanly on CPU (<code className="rounded bg-slate-100 px-1">92.40%</code> temporal accuracy); BanglaBERT/mBERT GPU benchmarking documented in <code className="rounded bg-slate-100 px-1">ml/colab_banglabert_experiment.py</code> (host has 7.68 GB RAM CPU-only without torch).</li>
+          <li><strong>Validation-Calibrated Thresholds (§6 &amp; §7, disjoint 3-way split):</strong> confidence cutoff <code className="rounded bg-slate-100 px-1">{thresholds?.confidence_threshold ?? 0.55}</code>, OOV cutoff <code className="rounded bg-slate-100 px-1">{thresholds?.oov_threshold ?? 0.5}</code>, short input &lt; <code className="rounded bg-slate-100 px-1">{thresholds?.short_input_words ?? 25}</code> words, composite overlap cutoff <code className="rounded bg-slate-100 px-1">{thresholds?.overlap_threshold ?? 0.42}</code>.</li>
           <li><strong>Non-Overwriting Warnings:</strong> Mismatch warnings and short-input/OOV alerts never alter trained model predictions.</li>
         </ul>
       </section>
@@ -121,22 +122,22 @@ export default function Methodology() {
             {Object.keys(gkfSummary).length > 0 && (
               <div className="overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="w-full text-left text-sm">
-                  <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-sm font-bold text-slate-900">5-Fold GroupKFold (Valid Folds Mean)</caption>
+                  <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-sm font-bold text-slate-900">5-Fold GroupKFold (Nested Tuning — 2-Class Mean &amp; Pooled OOF)</caption>
                   <thead>
                     <tr className="border-y border-slate-200 bg-slate-50/60 text-xs uppercase text-slate-500">
                       <th className="px-3 py-2">Model</th>
-                      <th className="px-3 py-2">Folds</th>
-                      <th className="px-3 py-2">Acc</th>
-                      <th className="px-3 py-2">Macro-F1</th>
+                      <th className="px-3 py-2">2-Cls Mean Acc</th>
+                      <th className="px-3 py-2">Pooled OOF Acc</th>
+                      <th className="px-3 py-2">Pooled OOF F1</th>
                     </tr>
                   </thead>
                   <tbody>
                     {Object.entries(gkfSummary).map(([k, v]) => (
                       <tr key={k} className="border-b border-slate-100 last:border-0">
                         <td className="px-3 py-2 font-semibold">{k}</td>
-                        <td className="px-3 py-2">{v.n_folds_both_classes}/{v.n_folds_total}</td>
-                        <td className="px-3 py-2">{(v.mean_accuracy_both_classes * 100).toFixed(2)}%</td>
-                        <td className="px-3 py-2">{(v.mean_macro_f1_both_classes * 100).toFixed(2)}%</td>
+                        <td className="px-3 py-2">{v.mean_accuracy_both_classes != null ? `${(v.mean_accuracy_both_classes * 100).toFixed(2)}%` : '—'} ({v.n_folds_both_classes}/{v.n_folds_total})</td>
+                        <td className="px-3 py-2 font-semibold">{v.pooled_oof ? `${(v.pooled_oof.accuracy * 100).toFixed(2)}%` : '—'}</td>
+                        <td className="px-3 py-2">{v.pooled_oof ? `${(v.pooled_oof.macro_f1 * 100).toFixed(2)}%` : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -146,22 +147,22 @@ export default function Methodology() {
             {Object.keys(sgkfSummary).length > 0 && (
               <div className="overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="w-full text-left text-sm">
-                  <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-sm font-bold text-slate-900">5-Fold StratifiedGroupKFold (All 5 Folds)</caption>
+                  <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-sm font-bold text-slate-900">5-Fold StratifiedGroupKFold (Nested — Mixed Mean vs. Pooled OOF)</caption>
                   <thead>
                     <tr className="border-y border-slate-200 bg-slate-50/60 text-xs uppercase text-slate-500">
                       <th className="px-3 py-2">Model</th>
-                      <th className="px-3 py-2">Folds</th>
-                      <th className="px-3 py-2">Acc</th>
-                      <th className="px-3 py-2">Macro-F1</th>
+                      <th className="px-3 py-2">2-Cls Mean Acc</th>
+                      <th className="px-3 py-2">Pooled OOF Acc</th>
+                      <th className="px-3 py-2">Pooled OOF F1</th>
                     </tr>
                   </thead>
                   <tbody>
                     {Object.entries(sgkfSummary).map(([k, v]) => (
                       <tr key={k} className="border-b border-slate-100 last:border-0">
                         <td className="px-3 py-2 font-semibold">{k}</td>
-                        <td className="px-3 py-2">{v.n_folds_both_classes}/{v.n_folds_total}</td>
-                        <td className="px-3 py-2">{(v.mean_accuracy_both_classes * 100).toFixed(2)}%</td>
-                        <td className="px-3 py-2">{(v.mean_macro_f1_both_classes * 100).toFixed(2)}%</td>
+                        <td className="px-3 py-2">{(v.mean_accuracy_both_classes * 100).toFixed(2)}% ({v.n_folds_both_classes}/{v.n_folds_total})</td>
+                        <td className="px-3 py-2 font-semibold">{v.pooled_oof ? `${(v.pooled_oof.accuracy * 100).toFixed(2)}%` : '—'}</td>
+                        <td className="px-3 py-2">{v.pooled_oof ? `${(v.pooled_oof.macro_f1 * 100).toFixed(2)}%` : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -172,23 +173,40 @@ export default function Methodology() {
 
           {logoRows.length > 0 && (
             <div className="overflow-x-auto rounded-2xl border border-slate-200">
-              <table className="w-full min-w-[540px] text-left text-sm">
-                <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-base font-bold text-slate-900">Leave-One-Publisher-Out Evaluation (Balanced LogReg, Major Domains ≥ 50 rows)</caption>
+              <table className="w-full min-w-[600px] text-left text-sm">
+                <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-base font-bold text-slate-900">
+                  Leave-One-Publisher-Out (Nested Tuned Balanced LogReg — Major Domains ≥ 50 rows · All-22 Pooled OOF{' '}
+                  {fakeReal?.publisher_generalization?.leave_one_publisher_out_pooled_oof?.all_domains_pooled_oof
+                    ? `${(fakeReal.publisher_generalization.leave_one_publisher_out_pooled_oof.all_domains_pooled_oof.accuracy * 100).toFixed(2)}%`
+                    : '—'}
+                  )
+                </caption>
                 <thead>
                   <tr className="border-y border-slate-200 bg-slate-50/60 text-xs uppercase tracking-wide text-slate-500">
                     <th className="px-4 py-2.5">Withheld Publisher</th>
                     <th className="px-4 py-2.5">n_test</th>
                     <th className="px-4 py-2.5">True (Real / Fake)</th>
-                    <th className="px-4 py-2.5">Accuracy</th>
+                    <th className="px-4 py-2.5">Accuracy (95% CI)</th>
+                    <th className="px-4 py-2.5">Macro-F1</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {logoRows.map((row) => (
+                  {logoRows.filter((row) => row.is_major_publisher_ge_50 !== false).map((row) => (
                     <tr key={row.held_out_domain} className={`border-b border-slate-100 last:border-0 ${row.accuracy < 0.5 ? 'bg-rose-50/50' : ''}`}>
                       <td className="px-4 py-2.5 font-semibold text-slate-900">{row.held_out_domain}</td>
                       <td className="px-4 py-2.5">{row.n_test}</td>
                       <td className="px-4 py-2.5">{row.true_real} Real / {row.true_fake} Fake</td>
-                      <td className="px-4 py-2.5 font-semibold">{(row.accuracy * 100).toFixed(2)}%</td>
+                      <td className="px-4 py-2.5 font-semibold">
+                        {(row.accuracy * 100).toFixed(2)}%
+                        {row.accuracy_ci_95 && (
+                          <span className="ml-1 text-xs font-normal text-slate-500">
+                            [{(row.accuracy_ci_95[0] * 100).toFixed(1)}–{(row.accuracy_ci_95[1] * 100).toFixed(1)}%]
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-600">
+                        {row.macro_f1 != null ? `${(row.macro_f1 * 100).toFixed(2)}%` : <span className="text-xs italic text-slate-400">Undefined (1-class)</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -200,15 +218,22 @@ export default function Methodology() {
 
       {calData?.calibration_comparison && (
         <section className="space-y-4">
-          <h2 className="font-display text-xl font-bold text-slate-900">Probability Calibration (Raw vs. Platt Sigmoid vs. Isotonic)</h2>
+          <h2 className="font-display text-xl font-bold text-slate-900">Probability Calibration (Leak-Free 3-Way Split: Raw vs. Platt Sigmoid vs. Isotonic vs. LinearSVC+Platt)</h2>
+          {calData.leakage_audit && (
+            <p className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-2.5 text-xs text-sky-950">
+              <strong>Zero-Leakage Calibration Split:</strong> <code className="rounded bg-white px-1">train_base={calData.leakage_audit.split_counts?.train_base}</code>,{' '}
+              <code className="rounded bg-white px-1">cal_fit={calData.leakage_audit.split_counts?.cal_fit}</code>,{' '}
+              <code className="rounded bg-white px-1">cal_val={calData.leakage_audit.split_counts?.cal_val}</code> (disjoint fit/eval overlap = 0; selected on <code className="rounded bg-white px-1">cal_val</code>: <strong>{calData.best_calibrator_on_validation}</strong>).
+            </p>
+          )}
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-base font-bold text-slate-900">Validation &amp; Out-of-Sample Brier Score and ECE</caption>
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <caption className="bg-slate-50 px-4 py-2.5 text-left font-display text-base font-bold text-slate-900">Disjoint Cal-Val &amp; Out-of-Sample Brier, ECE, and Log-Loss</caption>
               <thead>
                 <tr className="border-y border-slate-200 bg-slate-50/60 text-xs uppercase text-slate-500">
                   <th className="px-4 py-2.5">Method</th>
-                  <th className="px-4 py-2.5">Val Brier / ECE</th>
-                  <th className="px-4 py-2.5">Random Test Acc</th>
+                  <th className="px-4 py-2.5">Cal-Val Brier / ECE / LogLoss</th>
+                  <th className="px-4 py-2.5">Random Acc</th>
                   <th className="px-4 py-2.5">Random Brier / ECE</th>
                   <th className="px-4 py-2.5">Time Brier / ECE</th>
                 </tr>
@@ -217,7 +242,7 @@ export default function Methodology() {
                 {Object.entries(calData.calibration_comparison).map(([mname, row]) => (
                   <tr key={mname} className="border-b border-slate-100 last:border-0">
                     <td className="px-4 py-2.5 font-semibold">{mname}</td>
-                    <td className="px-4 py-2.5">{row.val_calibration.brier_score} / {row.val_calibration.ece}</td>
+                    <td className="px-4 py-2.5">{row.val_calibration.brier_score} / {row.val_calibration.ece} / {row.val_calibration.log_loss}</td>
                     <td className="px-4 py-2.5">{(row.random_test.accuracy * 100).toFixed(2)}%</td>
                     <td className="px-4 py-2.5">{row.random_test.brier_score} / {row.random_test.ece}</td>
                     <td className="px-4 py-2.5">{row.time_test.brier_score} / {row.time_test.ece}</td>
@@ -231,6 +256,26 @@ export default function Methodology() {
               {modelSel.selection_rationale.map((item) => <li key={item}>{item}</li>)}
             </ul>
           )}
+        </section>
+      )}
+
+      {fakeReal?.error_analysis && (
+        <section className="space-y-3">
+          <h2 className="font-display text-xl font-bold text-slate-900">False Positive &amp; False Negative Error Analysis (Tuned Word LogReg)</h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            {Object.entries(fakeReal.error_analysis).map(([sp, err]) => (
+              <div key={sp} className="card p-4 text-xs leading-relaxed text-slate-700">
+                <p className="font-display text-sm font-bold text-slate-900">{sp} (n={err.n_eval})</p>
+                <p className="mt-1">Total errors: <strong>{err.total_errors}</strong> ({(err.error_rate * 100).toFixed(2)}%)</p>
+                <p className="mt-1 text-rose-800">
+                  <strong>FP (Fake → Real):</strong> {err.false_positives_fake_as_real?.count} · mean len {err.false_positives_fake_as_real?.mean_content_words ?? '—'}w
+                </p>
+                <p className="mt-1 text-amber-800">
+                  <strong>FN (Real → Fake):</strong> {err.false_negatives_real_as_fake?.count} · mean len {err.false_negatives_real_as_fake?.mean_content_words ?? '—'}w
+                </p>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
@@ -250,7 +295,29 @@ export default function Methodology() {
           <MetricTable title="Random stratified split (Paired LogReg, LinearSVC, SGD vs. Flat BOW)" rows={Object.values(relation.splits.random_stratified)} negLabel="Unrelated F1" posLabel="Related F1" />
           <MetricTable title="Time-based split (Paired vs. Flat BOW)" rows={Object.values(relation.splits.time_based)} negLabel="Unrelated F1" posLabel="Related F1" />
           {relation.within_fake_independent_eval && (
-            <MetricTable title="Independent Within-Fake Evaluation (Label=0 only — Zero Real/Fake Label Leakage)" rows={[relation.within_fake_independent_eval]} negLabel="Unrelated F1" posLabel="Related F1" />
+            <MetricTable title="Within-Fake Random Evaluation (Label=0 only — Leaks Domains)" rows={[relation.within_fake_independent_eval]} negLabel="Unrelated F1" posLabel="Related F1" />
+          )}
+          {relation.within_fake_domain_grouped && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 text-sm text-rose-950">
+              <p className="font-bold">Domain-Grouped Within-Fake Evaluation (Unbiased Publisher Reality Check)</p>
+              <p className="mt-1">
+                When Fake domains are strictly disjoint (<code className="rounded bg-rose-100 px-1">n={relation.within_fake_domain_grouped.n_test}</code>), accuracy drops to{' '}
+                <strong>{relation.within_fake_domain_grouped.accuracy != null ? `${(relation.within_fake_domain_grouped.accuracy * 100).toFixed(2)}%` : '—'}</strong>{' '}
+                (Bal Acc {relation.within_fake_domain_grouped.balanced_accuracy != null ? `${(relation.within_fake_domain_grouped.balanced_accuracy * 100).toFixed(2)}%` : '—'}), confirming that{' '}
+                <strong>98.32%</strong> of Unrelated supervision resides in <code className="rounded bg-rose-100 px-1">Earki.com</code> alone.
+              </p>
+            </div>
+          )}
+          {relation.isolated_swapped_real_benchmark && (
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-indigo-950">
+              <p className="font-bold">Isolated 200-Pair Swapped-Real Mismatch Benchmark (Separated From Training)</p>
+              <p className="mt-1">
+                Binary <code className="rounded bg-indigo-100 px-1">relation.joblib</code> alone flags only{' '}
+                <strong>{relation.isolated_swapped_real_benchmark.swapped_real?.paired_model_unrelated_pct}%</strong> of swapped Real headlines ({relation.isolated_swapped_real_benchmark.swapped_real?.lsa_paired_model_unrelated_pct}% with LSA cosine), whereas the hybrid 3-way triage + overlap guard catches{' '}
+                <strong>{relation.isolated_swapped_real_benchmark.swapped_real?.hybrid_triage_possibly_unrelated_pct}%</strong> at only{' '}
+                <strong>{relation.isolated_swapped_real_benchmark.matched_real?.hybrid_triage_possibly_unrelated_pct}%</strong> false alarm on matched Real pairs.
+              </p>
+            </div>
           )}
           {stress && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-950">

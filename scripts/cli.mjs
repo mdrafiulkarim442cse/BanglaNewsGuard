@@ -185,7 +185,17 @@ if (sub === 'setup') {
 } else if (sub === 'dev') {
   await cmdDev()
 } else if (sub === 'test') {
-  cmdPython(['-m', 'pytest', 'backend/tests/test_api.py', 'tests/test_ml_pipeline.py', 'tests/test_explainability.py', '-v'])
+  cmdPython([
+    '-m',
+    'pytest',
+    'backend/tests/test_api.py',
+    'tests/test_ml_pipeline.py',
+    'tests/test_explainability.py',
+    'tests/test_relation_stress.py',
+    'tests/test_ultimate_verification.py',
+    'tests/test_sample_loader.py',
+    '-v',
+  ])
 } else if (sub === 'integration') {
   cmdPython(['scripts/run_integration_tests.py'])
 } else {
