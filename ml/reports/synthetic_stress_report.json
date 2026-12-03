@@ -1,10 +1,10 @@
 {
   "benchmark_type": "SYNTHETIC_STRESS_TEST_ONLY",
-  "matched_real_false_overlap_warning_pct": 2.0,
-  "matched_real_kept_related_by_model_pct": 100.0,
-  "n_real_articles_tested": 50,
   "note": "Not included in supervised training or official BanglaFakeNews2025 v3 holdout metrics.",
+  "n_real_articles_tested": 50,
+  "matched_real_kept_related_by_model_pct": 100.0,
+  "matched_real_false_overlap_warning_pct": 2.0,
   "swapped_unrelated_caught_by_model_pct": 6.0,
-  "swapped_unrelated_caught_or_warned_pct": 100.0,
-  "swapped_unrelated_flagged_by_overlap_warning_pct": 100.0
+  "swapped_unrelated_flagged_by_overlap_warning_pct": 100.0,
+  "swapped_unrelated_caught_or_warned_pct": 100.0
 }

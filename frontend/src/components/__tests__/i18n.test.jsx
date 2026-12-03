@@ -69,13 +69,24 @@ describe('language switcher', () => {
     expect(screen.getByTestId('sub')).toHaveTextContent('Paste Bangla news')
   })
 
-  it('keeps nav labels and page/section headings in English in Bangla mode', () => {
+  // A (v1.0.0) is Bangla-first: nav labels and page/section headings
+  // translate into Bangla in bn mode and read in English in en mode.
+  // (B's English-title policy does not apply here.)
+  it('translates nav labels and page headings into Bangla in Bangla mode, English after toggle', () => {
     render(
       <LanguageProvider>
         <Probe />
       </LanguageProvider>,
     )
     expect(screen.getByTestId('lang')).toHaveTextContent('bn')
+    expect(screen.getByTestId('nav-analyzer')).toHaveTextContent('বিশ্লেষক')
+    expect(screen.getByTestId('analyzer-title')).toHaveTextContent('সংবাদ বিশ্লেষক')
+    expect(screen.getByTestId('result-title')).toHaveTextContent('বিশ্লেষণের ফলাফল')
+    expect(screen.getByTestId('result-fake-real')).toHaveTextContent('ভুয়া / সত্য মূল্যায়ন')
+    expect(screen.getByTestId('result-explanation')).toHaveTextContent(
+      'ব্যাখ্যা: কোন শব্দগুলো প্রভাব ফেলেছে',
+    )
+    fireEvent.click(screen.getByText('toggle language'))
     expect(screen.getByTestId('nav-analyzer')).toHaveTextContent('Analyzer')
     expect(screen.getByTestId('analyzer-title')).toHaveTextContent('News Analyzer')
     expect(screen.getByTestId('result-title')).toHaveTextContent('Analysis Result')

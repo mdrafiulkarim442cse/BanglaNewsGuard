@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import { ErrorBanner, Icon, ModelStatusBanner, PageHeader } from '../components/ui'
+import { BRANDING } from '../config/branding'
 import { useLang } from '../i18nContext'
 
 const MAX_HEADLINE = 500
@@ -305,6 +306,14 @@ export default function Analyzer() {
           )}
         </div>
       </form>
+
+      <p
+        data-testid="analyzer-ai-disclaimer"
+        className="mt-4 flex items-start gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-950"
+      >
+        <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <span>{BRANDING.aiDisclaimer}</span>
+      </p>
     </div>
   )
 }

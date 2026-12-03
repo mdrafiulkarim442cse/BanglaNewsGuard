@@ -2,7 +2,7 @@
 
 (a) history stores headline and content in separate columns, plus the
     uncertainty status, explanation data and relation model version;
-    rows written before those columns existed (NULL new columns) still
+    rows written before details_json existed (no stored details) still
     read back fine and never get fabricated explanations.
 (b) standalone POST /api/relation with the same validation as
     /api/analyze, 503 when no relation model is loaded.
@@ -28,6 +28,7 @@ from backend.app.config import Settings  # noqa: E402
 from backend.app.db import init_db, make_engine, make_session_factory  # noqa: E402
 from backend.app.main import create_app  # noqa: E402
 from backend.app.models import AnalysisRecord  # noqa: E402
+from backend.app.services.history import parse_details  # noqa: E402
 from ml.train import build_pipeline  # noqa: E402
 
 REAL = [
@@ -155,7 +156,7 @@ def test_history_stores_uncertainty_explanation_and_relation_version(tmp_path):
 
 
 def test_old_records_with_null_new_columns_read_back(tmp_path):
-    """Rows written before the v1.0 columns existed (NULL everywhere new)
+    """Rows written before details_json existed (no stored details)
     must read back fine via list + detail, with null/empty new fields
     and no fabricated explanation."""
     app = _app_with_model(tmp_path)
@@ -173,7 +174,7 @@ def test_old_records_with_null_new_columns_read_back(tmp_path):
                 relation_prediction="related",
                 relation_display_label="সম্পর্কিত",
                 relation_score=0.8,
-                # New v1.0 columns deliberately left NULL.
+                # No details_json deliberately stored for this legacy row.
             )
             session.add(legacy)
             session.commit()
@@ -203,9 +204,9 @@ def test_old_records_with_null_new_columns_read_back(tmp_path):
         assert body["relation"]["model_version"] is None
 
 
-def test_migration_adds_new_columns_to_legacy_db(tmp_path):
-    """A database created with the pre-v1.0 schema gains the new columns
-    via init_db without losing its rows."""
+def test_migration_adds_details_json_to_legacy_db(tmp_path):
+    """A database created with the pre-relation schema gains the relation
+    columns + details_json via init_db without losing its rows."""
     db_path = tmp_path / "legacy.db"
     engine = make_engine(db_path)
     with engine.begin() as conn:
@@ -215,8 +216,7 @@ def test_migration_adds_new_columns_to_legacy_db(tmp_path):
             "headline VARCHAR(500), content TEXT NOT NULL, "
             "prediction VARCHAR(20) NOT NULL, display_label VARCHAR(50) NOT NULL, "
             "model_score FLOAT, prob_real FLOAT, prob_fake FLOAT, "
-            "model_version VARCHAR(100), relation_prediction VARCHAR(20), "
-            "relation_display_label VARCHAR(50), relation_score FLOAT, "
+            "model_version VARCHAR(100), "
             "created_at DATETIME NOT NULL)"))
         conn.execute(text(
             "INSERT INTO analyses (headline, content, prediction, display_label, "
@@ -226,24 +226,23 @@ def test_migration_adds_new_columns_to_legacy_db(tmp_path):
     init_db(engine)  # must not raise, must not drop the row
     with engine.connect() as conn:
         cols = {c["name"] for c in inspect(conn).get_columns("analyses")}
-        for expected in ("relation_model_version", "prediction_status",
-                         "prediction_statuses", "explanation_summary_en",
-                         "explanation_summary_bn", "explanation_data"):
+        for expected in ("relation_prediction", "relation_display_label",
+                         "relation_score", "details_json"):
             assert expected in cols
         row = conn.execute(text(
-            "SELECT headline, content, prediction_status, explanation_data "
+            "SELECT headline, content, details_json "
             "FROM analyses")).fetchone()
         assert row[0] == "পুরনো শিরোনাম"
         assert row[1] == "পুরনো লেখা"
-        assert row[2] is None and row[3] is None
+        assert row[2] is None
 
     # The migrated row is also readable through the ORM / history path.
     factory = make_session_factory(engine)
     with factory() as session:
         record = session.get(AnalysisRecord, 1)
         assert record is not None
-        assert record.prediction_status is None
-        assert record.explanation_data is None
+        assert record.details_json is None
+        assert parse_details(record) == {}
 
 
 # --- (b) standalone relation endpoint --------------------------------------

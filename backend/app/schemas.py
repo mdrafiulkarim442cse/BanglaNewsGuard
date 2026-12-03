@@ -156,6 +156,7 @@ class HistoryItem(BaseModel):
     model_score: Optional[float] = None
     model_version: Optional[str] = None
     created_at: datetime
+
     # Stored since the v1.0 gap-closing (§11). Rows written before these
     # columns existed read back as None / [] — never fabricated.
     prediction_status: Optional[str] = None
@@ -181,6 +182,7 @@ class StatisticsResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
+    app_version: Optional[str] = None
     model_loaded: bool
     model: Optional[str] = None
     model_version: Optional[str] = None

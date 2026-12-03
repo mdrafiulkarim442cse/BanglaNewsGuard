@@ -66,23 +66,29 @@ const LIMITATIONS = [
 ]
 
 export default function Limitations() {
-  const { lang, t } = useLang()
+  const { lang } = useLang()
   const isBn = lang === 'bn'
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        eyebrow="Transparency & Caveats"
-        title="Project Limitations, Statuses & Boundaries"
-        subtitle={t('limitations.subtitle')}
+        eyebrow={isBn ? 'স্বচ্ছতা ও সীমাবদ্ধতা' : 'Transparency & Caveats'}
+        title={isBn ? 'প্রজেক্টের সীমাবদ্ধতা ও সততার ঘোষণা' : 'Project Limitations, Statuses & Boundaries'}
+        subtitle={
+          isBn
+            ? 'প্রতিটি সীমাবদ্ধতার প্রকৃত অবস্থা (FIXED / MITIGATED / DATASET-INTRINSIC / OUTSIDE SCOPE) ও পরিমাপকৃত প্রমাণ।'
+            : 'Strict empirical accounting classifying what is FIXED, MITIGATED, DATASET-INTRINSIC, NEEDS NEW HUMAN-LABELLED DATA, or OUTSIDE SCOPE.'
+        }
       />
 
       <div className="rounded-3xl border border-amber-300 dark:border-amber-700 bg-gradient-to-r from-amber-50 dark:from-amber-950/60 to-orange-50 dark:to-orange-950/60 p-6 text-amber-950 dark:text-amber-100 shadow-sm dark:border-amber-800 dark:from-amber-950/60 dark:to-orange-950/40 dark:text-amber-100">
         <p className="font-display text-base font-bold">
-          Critical Non-Verification Notice
+          {isBn ? 'গুরুত্বপূর্ণ সতর্কবার্তা' : 'Critical Non-Verification Notice'}
         </p>
         <p className="mt-2 text-sm leading-relaxed">
-          {t('limitations.noticeText')}
+          {isBn
+            ? 'এটি একটি স্বয়ংক্রিয় Machine Learning মডেলের পূর্বাভাস। এটি সংবাদটির সত্যতা স্বাধীনভাবে যাচাই করার প্রমাণ নয়। গুরুত্বপূর্ণ তথ্য গ্রহণের আগে নির্ভরযোগ্য উৎস থেকে যাচাই করুন।'
+            : 'This result is an automated machine learning prediction. It is not independent verification of the news claim. Always consult reliable sources before accepting important information as true.'}
         </p>
       </div>
 
@@ -90,10 +96,8 @@ export default function Limitations() {
         {LIMITATIONS.map((item) => (
           <section key={item.code} className={`rounded-3xl border p-6 shadow-sm ${item.tone}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {/* Card titles stay in English in both modes (English-title policy);
-                  the body text below is translated via bodyBn / bodyEn. */}
               <h2 className="font-display text-lg font-bold">
-                {item.code} · {item.titleEn}
+                {item.code} · {isBn ? item.titleBn : item.titleEn}
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white">{item.status}</span>
@@ -109,10 +113,10 @@ export default function Limitations() {
 
       <div className="flex flex-wrap gap-3 pt-2">
         <Link to="/methodology" className="btn-primary">
-          {t('limitations.viewMetrics')}
+          {isBn ? 'মডেল মেট্রিক্স দেখুন →' : 'View Measured Metrics →'}
         </Link>
         <Link to="/references" className="btn-ghost">
-          {t('limitations.viewReferences')}
+          {isBn ? 'তথ্যসূত্র দেখুন' : 'View References'}
         </Link>
       </div>
     </div>

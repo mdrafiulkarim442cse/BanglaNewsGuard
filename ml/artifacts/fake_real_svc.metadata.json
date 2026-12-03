@@ -1,26 +1,61 @@
 {
-  "alias_of": "fake_real_svm.joblib",
-  "artifact_bytes": 1173485,
-  "artifact_filename": "fake_real_svc.joblib",
-  "artifact_sha256": "581d9c2ce69aeed04c89f4a2749d3839421f063545f37336e2c68c614a52a961",
-  "dataset_doi": "10.17632/c6hf7g5f3t.3",
-  "dataset_sha256": {
-    "fake": "95d6cf3782cb4884df1cfb4665b56b4c5fafe4a4ff2e50d5e0e0c645800a7009",
-    "real": "e0cc6d5a9522ab738c0ea8f7ebb95e1a54fa2c7ef5e84b81344442dbdf5dac4e"
-  },
+  "model_version": "fake-real-svm-v2",
+  "task": "fake_real",
   "dataset_version": "BanglaFakeNews2025 v3",
+  "dataset_doi": "10.17632/c6hf7g5f3t.3",
+  "training_date": "2026-12-02T21:29:43.220520+00:00",
+  "feature_configuration": "TfidfVectorizer(word 1-2g, max_features=20000)",
+  "hyperparameters": {
+    "classifier": "LinearSVC",
+    "C": 2.0,
+    "max_iter": 3000
+  },
+  "training_count": 3189,
+  "validation_count": 638,
+  "test_count": 798,
+  "rows_refit_full": 3987,
+  "random_seed": 42,
+  "dataset_sha256": {
+    "real": "e0cc6d5a9522ab738c0ea8f7ebb95e1a54fa2c7ef5e84b81344442dbdf5dac4e",
+    "fake": "95d6cf3782cb4884df1cfb4665b56b4c5fafe4a4ff2e50d5e0e0c645800a7009"
+  },
+  "validation_selection": {
+    "selected": "C=2.0",
+    "scores": {
+      "C=0.25": 0.9532,
+      "C=0.5": 0.9566,
+      "C=1.0": 0.9583,
+      "C=2.0": 0.9599
+    }
+  },
   "evaluation_metrics": {
     "random_stratified": {
+      "model": "svc_headline_content",
+      "n_test": 798,
       "accuracy": 0.9561,
       "accuracy_ci_95": [
         0.9396,
         0.9683
       ],
       "balanced_accuracy": 0.9561,
-      "confusion_labels": [
-        "0",
-        "1"
-      ],
+      "macro_f1": 0.9561,
+      "macro_precision": 0.957,
+      "macro_recall": 0.9561,
+      "latency_ms_per_article": 0.674,
+      "per_class": {
+        "0": {
+          "precision": 0.9764,
+          "recall": 0.9348,
+          "f1": 0.9552,
+          "support": 399
+        },
+        "1": {
+          "precision": 0.9375,
+          "recall": 0.9774,
+          "f1": 0.9571,
+          "support": 399
+        }
+      },
       "confusion_matrix": [
         [
           373,
@@ -31,70 +66,70 @@
           390
         ]
       ],
-      "latency_ms_per_article": 0.674,
-      "length_error_rates": {
-        "long_fake_false_real_count": 10,
-        "long_fake_false_real_rate": 0.1064,
-        "long_fake_n": 94,
-        "short_real_false_fake_count": 1,
-        "short_real_false_fake_rate": 0.25,
-        "short_real_n": 4
-      },
+      "confusion_labels": [
+        "0",
+        "1"
+      ],
       "length_subgroups": {
-        "long_ge_150w": {
-          "accuracy": 0.9598,
-          "fake_count": 94,
-          "macro_f1": 0.9412,
-          "n": 423,
-          "real_count": 329
+        "short_lt_60w": {
+          "n": 231,
+          "real_count": 4,
+          "fake_count": 227,
+          "accuracy": 0.974,
+          "macro_f1": 0.7433
         },
         "medium_60_149w": {
-          "accuracy": 0.9167,
-          "fake_count": 78,
-          "macro_f1": 0.9167,
           "n": 144,
-          "real_count": 66
+          "real_count": 66,
+          "fake_count": 78,
+          "accuracy": 0.9167,
+          "macro_f1": 0.9167
         },
-        "short_lt_60w": {
-          "accuracy": 0.974,
-          "fake_count": 227,
-          "macro_f1": 0.7433,
-          "n": 231,
-          "real_count": 4
+        "long_ge_150w": {
+          "n": 423,
+          "real_count": 329,
+          "fake_count": 94,
+          "accuracy": 0.9598,
+          "macro_f1": 0.9412
         }
       },
-      "macro_f1": 0.9561,
-      "macro_precision": 0.957,
-      "macro_recall": 0.9561,
-      "model": "svc_headline_content",
-      "n_test": 798,
-      "per_class": {
-        "0": {
-          "f1": 0.9552,
-          "precision": 0.9764,
-          "recall": 0.9348,
-          "support": 399
-        },
-        "1": {
-          "f1": 0.9571,
-          "precision": 0.9375,
-          "recall": 0.9774,
-          "support": 399
-        }
+      "length_error_rates": {
+        "short_real_n": 4,
+        "short_real_false_fake_count": 1,
+        "short_real_false_fake_rate": 0.25,
+        "long_fake_n": 94,
+        "long_fake_false_real_count": 10,
+        "long_fake_false_real_rate": 0.1064
       },
       "val_selected": "C=0.5"
     },
     "time_based": {
+      "model": "svc_headline_content",
+      "n_test": 2447,
       "accuracy": 0.9068,
       "accuracy_ci_95": [
         0.8947,
         0.9177
       ],
       "balanced_accuracy": 0.9142,
-      "confusion_labels": [
-        "0",
-        "1"
-      ],
+      "macro_f1": 0.9068,
+      "macro_precision": 0.9116,
+      "macro_recall": 0.9142,
+      "latency_ms_per_article": 0.594,
+      "per_class": {
+        "0": {
+          "precision": 0.9878,
+          "recall": 0.8411,
+          "f1": 0.9086,
+          "support": 1347
+        },
+        "1": {
+          "precision": 0.8354,
+          "recall": 0.9873,
+          "f1": 0.905,
+          "support": 1100
+        }
+      },
       "confusion_matrix": [
         [
           1133,
@@ -105,85 +140,50 @@
           1086
         ]
       ],
-      "latency_ms_per_article": 0.594,
-      "length_error_rates": {
-        "long_fake_false_real_count": 86,
-        "long_fake_false_real_rate": 0.2172,
-        "long_fake_n": 396,
-        "short_real_false_fake_count": 0,
-        "short_real_false_fake_rate": 0.0,
-        "short_real_n": 5
-      },
+      "confusion_labels": [
+        "0",
+        "1"
+      ],
       "length_subgroups": {
-        "long_ge_150w": {
-          "accuracy": 0.9284,
-          "fake_count": 396,
-          "macro_f1": 0.9085,
-          "n": 1340,
-          "real_count": 944
+        "short_lt_60w": {
+          "n": 684,
+          "real_count": 5,
+          "fake_count": 679,
+          "accuracy": 0.9035,
+          "macro_f1": 0.5402
         },
         "medium_60_149w": {
-          "accuracy": 0.844,
-          "fake_count": 272,
-          "macro_f1": 0.8404,
           "n": 423,
-          "real_count": 151
+          "real_count": 151,
+          "fake_count": 272,
+          "accuracy": 0.844,
+          "macro_f1": 0.8404
         },
-        "short_lt_60w": {
-          "accuracy": 0.9035,
-          "fake_count": 679,
-          "macro_f1": 0.5402,
-          "n": 684,
-          "real_count": 5
+        "long_ge_150w": {
+          "n": 1340,
+          "real_count": 944,
+          "fake_count": 396,
+          "accuracy": 0.9284,
+          "macro_f1": 0.9085
         }
       },
-      "macro_f1": 0.9068,
-      "macro_precision": 0.9116,
-      "macro_recall": 0.9142,
-      "model": "svc_headline_content",
-      "n_test": 2447,
-      "per_class": {
-        "0": {
-          "f1": 0.9086,
-          "precision": 0.9878,
-          "recall": 0.8411,
-          "support": 1347
-        },
-        "1": {
-          "f1": 0.905,
-          "precision": 0.8354,
-          "recall": 0.9873,
-          "support": 1100
-        }
+      "length_error_rates": {
+        "short_real_n": 5,
+        "short_real_false_fake_count": 0,
+        "short_real_false_fake_rate": 0.0,
+        "long_fake_n": 396,
+        "long_fake_false_real_count": 86,
+        "long_fake_false_real_rate": 0.2172
       },
       "val_selected": "C=2.0"
     }
   },
-  "feature_configuration": "TfidfVectorizer(word 1-2g, max_features=20000)",
-  "hyperparameters": {
-    "C": 2.0,
-    "classifier": "LinearSVC",
-    "max_iter": 3000
-  },
-  "model_name": "fake_real_svm",
-  "model_version": "fake-real-svm-v2",
   "note": "Comparison LinearSVC artifact (mirrored as fake_real_svc.joblib); decision margins only.",
-  "random_seed": 42,
-  "rows_refit_full": 3987,
+  "model_name": "fake_real_svm",
+  "artifact_filename": "fake_real_svc.joblib",
+  "artifact_bytes": 1173485,
+  "artifact_sha256": "581d9c2ce69aeed04c89f4a2749d3839421f063545f37336e2c68c614a52a961",
   "scikit_learn_version": "1.5.2",
   "serialization_roundtrip_verified": true,
-  "task": "fake_real",
-  "test_count": 798,
-  "training_count": 3189,
-  "training_date": "2026-12-02T21:29:43.220520+00:00",
-  "validation_count": 638,
-  "validation_selection": {
-    "scores": {
-      "C=0.25": 0.9532,
-      "C=0.5": 0.9566,
-      "C=1.0": 0.9583,
-      "C=2.0": 0.9599
-    },
-    "selected": "C=2.0"
-  }
+  "alias_of": "fake_real_svm.joblib"
 }

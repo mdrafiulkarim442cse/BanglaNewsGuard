@@ -53,19 +53,23 @@ const PAPERS = [
 ]
 
 export default function References() {
-  const { lang, t } = useLang()
+  const { lang } = useLang()
   const isBn = lang === 'bn'
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        eyebrow="Academic Bibliography"
-        title="References & Dataset Attribution"
-        subtitle={t('references.subtitle')}
+        eyebrow={isBn ? 'একাডেমিক তথ্যসূত্র' : 'Academic Bibliography'}
+        title={isBn ? 'তথ্যসূত্র ও ডেটাসেট কৃতজ্ঞতা' : 'References & Dataset Attribution'}
+        subtitle={
+          isBn
+            ? 'এই প্রজেক্টে ব্যবহৃত যাচাইকৃত গবেষণাপত্র এবং মূল BanglaFakeNews2025 v3 ডেটাসেটের সম্পূর্ণ তথ্য।'
+            : 'Verified primary literature and primary training dataset attribution.'
+        }
       />
 
       <section className="card border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-indigo-50/70 dark:from-indigo-950/70 via-white dark:via-slate-900 to-violet-50/50 dark:to-violet-950/60 p-6 dark:border-indigo-800 dark:from-indigo-950/60 dark:via-slate-900 dark:to-violet-950/50">
-        <p className="eyebrow">{t('references.datasetLabel')}</p>
+        <p className="eyebrow">{isBn ? 'প্রাথমিক ডেটাসেট (অপরিবর্তিত মূল উৎস)' : 'Primary Dataset (Fixed Source)'}</p>
         <h2 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-slate-100">
           BanglaFakeNews2025 — Version 3 (CC BY 4.0)
         </h2>
@@ -86,13 +90,15 @@ export default function References() {
           <span className="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">4,000 Bangla Articles (2,000 Real / 2,000 Fake)</span>
         </div>
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          {t('references.datasetNote')}
+          {isBn
+            ? 'বিঃদ্রঃ শুধুমাত্র মূল বাংলা Excel ফাইল দুটি (Bangla_Real_News_Dataset.xlsx ও Bangla_Fake_News_Dataset.xlsx) প্রোডাকশন মডেলে ব্যবহৃত হয়েছে; ইংরেজি অনুবাদ বাদ দেওয়া হয়েছে।'
+            : 'Note: Only the two original Bangla Excel files were used in production models; English translations were excluded.'}
         </p>
       </section>
 
       <section className="card space-y-4 p-6">
         <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">
-          {t('references.literatureTitle')}
+          {isBn ? 'যাচাইকৃত গবেষণাপত্রসমূহ' : 'Verified Academic Literature'}
         </h2>
         <ol className="space-y-4">
           {PAPERS.map((p) => (

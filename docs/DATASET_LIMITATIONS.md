@@ -1,6 +1,7 @@
-# BanglaNewsGuard — Dataset & System Limitations (`docs/DATASET_LIMITATIONS.md`)
+# BanglaNewsGuard v1.0 — Dataset & System Limitations (`docs/DATASET_LIMITATIONS.md`)
 
-**Dataset:** `BanglaFakeNews2025 v3` (`DOI: 10.17632/c6hf7g5f3t.3`, License: `CC BY 4.0`)  
+**Project:** BanglaNewsGuard **v1.0** · Designed & Developed by Md. Rafiul Karim · © 2026 Md. Rafiul Karim. All rights reserved.  
+**Dataset Attribution:** `BanglaFakeNews2025 v3` (Source: Mendeley Data, `DOI: 10.17632/c6hf7g5f3t.3`, License: `CC BY 4.0`)  
 **Policy:** No limitation is marked resolved unless backed by verified code changes and experimental proof on held-out splits.
 
 ---

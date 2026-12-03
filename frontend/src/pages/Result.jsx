@@ -29,15 +29,26 @@ export default function Result() {
           display_label: item.display_label,
           model_score: item.model_score,
           probabilities: item.probabilities,
-          model: 'Logistic Regression',
+          model: item.model || 'Logistic Regression',
           model_version: item.model_version,
-          requires_verification: true,
-          disclaimer: DISCLAIMER,
+          model_calibration_method: item.model_calibration_method || null,
+          prediction_status: item.prediction_status || null,
+          prediction_statuses: item.prediction_statuses || null,
+          requires_verification: item.requires_verification ?? true,
+          disclaimer: item.disclaimer || DISCLAIMER,
           created_at: item.created_at,
           relation: item.relation || null,
-          explanation_fake_real: null,
-          explanation_relation: null,
-          uncertainty: null,
+          relation_model: item.relation_model || null,
+          relation_model_version: item.relation_model_version || null,
+          relation_model_prediction: item.relation_model_prediction || null,
+          lexical_overlap_score: item.lexical_overlap_score ?? null,
+          possible_mismatch_warning: item.possible_mismatch_warning || null,
+          explanation_fake_real: item.explanation_fake_real || null,
+          explanation_relation: item.explanation_relation || null,
+          explanation_summary_en: item.explanation_summary_en || null,
+          explanation_summary_bn: item.explanation_summary_bn || null,
+          uncertainty: item.uncertainty || null,
+          uncertainty_warning: item.uncertainty_warning || item.uncertainty || null,
         })
         setLoading(false)
       })
@@ -51,7 +62,7 @@ export default function Result() {
       <div>
         <PageHeader title={t('result.title')} />
         <ErrorBanner title="Result not found" message={error || 'No result is available for this record.'} />
-        <p className="mt-4"><Link to="/analyze" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300">{t('result.analyzeAnother')} →</Link></p>
+        <p className="mt-4"><Link to="/analyze" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300">Analyze new news →</Link></p>
       </div>
     )
   }
@@ -114,7 +125,7 @@ export default function Result() {
       {(result.explanation_summary_bn || result.explanation_summary_en) && (
         <section className="card border border-indigo-100 dark:border-indigo-800 bg-indigo-50/40 dark:bg-indigo-950/60 p-6 animate-fade-up" data-testid="explanation-summary-card">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
-            Plain-Language Explanation
+            Plain-Language Explanation — কেন এই ফলাফল এসেছে?
           </h2>
           {result.explanation_summary_bn && (
             <p className="mt-2 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{result.explanation_summary_bn}</p>
@@ -139,8 +150,8 @@ export default function Result() {
         <section className="card p-6">
           <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">{t('result.explanation')}</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Word-level explanations are available for fresh analyses. This record was loaded from
-            History, where explanations are not stored — analyze the news again to see them.
+            Word-level explanations are persisted for newly analyzed records. This legacy History record
+            was saved before detailed explanations were stored — analyze the news again to inspect token weights.
           </p>
         </section>
       )}
@@ -169,6 +180,7 @@ export default function Result() {
       <div className="flex flex-wrap gap-3">
         <Link to="/analyze" className="btn-primary">{t('result.analyzeAnother')}</Link>
         <Link to="/history" className="btn-ghost">{t('result.viewHistory')}</Link>
-      </div>    </div>
+      </div>
+    </div>
   )
 }

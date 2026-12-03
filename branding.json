@@ -1,17 +1,34 @@
 {
-  "academic_context": "Daffodil International University — CSE Final Year Design Project",
-  "copyright": "© 2026 Md. Rafiul Karim. All rights reserved.",
-  "credit": "Designed & Developed by Md. Rafiul Karim",
-  "dataset": {
-    "doi": "10.17632/c6hf7g5f3t.3",
-    "license": "CC BY 4.0",
-    "name": "BanglaFakeNews2025",
+  "projectName": "BanglaNewsGuard",
+  "projectDescription": "An Explainable Machine Learning-Based Bangla Fake News Detection System",
+  "institution": "Daffodil International University",
+  "department": "Department of Computer Science and Engineering (CSE)",
+  "developerName": "Md. Rafiul Karim",
+  "developerRole": "Student & Project Developer",
+  "developerCredit": "Designed & Developed by Md. Rafiul Karim",
+  "version": "1.0.0",
+  "displayVersion": "v1.0",
+  "copyrightNotice": "© 2026 Md. Rafiul Karim. All rights reserved.",
+  "projectType": "Final Year Design Project (FYDP)",
+  "academicSupervision": [
+    {
+      "name": "Nazia Nuzhat",
+      "designation": "Lecturer",
+      "academicRole": "Supervisor"
+    },
+    {
+      "name": "Chayti Saha",
+      "designation": "Lecturer",
+      "academicRole": "Co-Supervisor"
+    }
+  ],
+  "datasetAttribution": {
+    "name": "BanglaFakeNews2025 v3",
     "source": "Mendeley Data",
+    "doi": "10.17632/c6hf7g5f3t.3",
     "url": "https://data.mendeley.com/datasets/c6hf7g5f3t/3",
-    "version": "v3"
+    "license": "CC BY 4.0",
+    "creatorsNote": "Original dataset created by Samia Maliha, Md. Shahrukh Hossain (Bangladesh University of Professionals), and supervisor Md. Musfique Anwar (Jahangirnagar University)."
   },
-  "description": "A Machine Learning-Based Bangla Fake News Detection System.",
-  "developer": "Md. Rafiul Karim",
-  "project": "BanglaNewsGuard",
-  "version": "1.0.0"
+  "aiDisclaimer": "BanglaNewsGuard provides machine-learning-based predictions and analytical insights. These predictions do not independently verify the factual truth of a news article. Users should consult reliable sources before making important decisions based on news content."
 }

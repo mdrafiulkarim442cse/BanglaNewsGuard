@@ -14,7 +14,7 @@
 1. খবরটি প্রশিক্ষণ-ডেটার ভুয়া খবরের মতো (`সম্ভাব্য ভুয়া` / Fake-like) নাকি আসল খবরের মতো (`সম্ভাব্য সত্য` / Real-like) তা অনুমান করে।
 2. শিরোনামটির সাথে ভেতরের মূল সংবাদের বিষয়বস্তুর মিল আছে কি না (`সম্পর্কিত` / Related নাকি `অসম্পর্কিত` / Unrelated) তা আলাদাভাবে পরীক্ষা করে।
 3. কোন কোন বাংলা শব্দ মডেলের সিদ্ধান্তকে কোন দিকে ঠেলে দিয়েছে তা সবুজ ও লাল রঙের চিপস হিসেবে দেখায় (**Explainable AI**)।
-4. মডেলের আত্মবিশ্বাস (Confidence) ৬০%-এর কম হলে অথবা ইনপুটে অচেনা শব্দ (Out-of-Vocabulary) ৫০%-এর বেশি হলে **সতর্কবার্তা (Uncertainty Warning)** দেখায়।
+4. মডেলের আত্মবিশ্বাস (Confidence) ৫৫%-এর কম হলে অথবা ইনপুটে অচেনা শব্দ (Out-of-Vocabulary) ৫০%-এর বেশি হলে **সতর্কবার্তা (Uncertainty Warning)** দেখায়।
 
 > **মনে রাখার সংজ্ঞা:** *"Bangla NewsGuard কোনো ফ্যাক্ট-চেকার নয়; এটি একটি স্বয়ংক্রিয় প্রাথমিক স্ক্রিনিং টুল যা পরিসংখ্যানগত প্যাটার্ন দেখে এবং প্রতিটি সিদ্ধান্তের কারণ ও সীমাবদ্ধতা দেখায়।"*
 
@@ -76,7 +76,7 @@
 ## ৭. Linear SVM কী করে?
 **Linear SVM (Support Vector Machine / LinearSVC)**-ও একটি লিনিয়ার মডেল, যা দুই শ্রেণির ডেটার মাঝখানে সবচেয়ে চওড়া ব্যবধান বা মার্জিন (Maximum Margin Hyperplane) তৈরি করে বিভাজন করে।
 - আমরা এটিকে **তুলনামূলক মডেল (Comparison Model)** হিসেবে রেখেছি।
-- পরীক্ষায় দেখা গেছে র‍্যান্ডম স্প্লিটে Linear SVM **৯৫.৯৯%** এবং টাইম-বেজড স্প্লিটে **৮৯.৯৯%** পেয়েছে (LogReg-এর চেয়ে কিছুটা বেশি), কিন্তু `LinearSVC` সরাসরি probability দেয় না—তাই ব্যবহারকারীর অ্যাপে Probability ও Uncertainty দেখানোর জন্য `Logistic Regression`-কেই প্রোডাকশন মডেল রাখা হয়েছে।
+- পরীক্ষায় দেখা গেছে র‍্যান্ডম স্প্লিটে Linear SVM **৯৫.৬১%** এবং টাইম-বেজড স্প্লিটে **৯০.৬৮%** (এবং CPU dense semantic LSA **`৯২.৪০%`**) পেয়েছে, কিন্তু `LinearSVC` সরাসরি probability দেয় না—তাই ব্যবহারকারীর অ্যাপে ক্যালিব্রেটেড Probability (`fake-real-v3-sigmoid`) ও Uncertainty দেখানোর জন্য Platt-ক্যালিব্রেটেড `Logistic Regression`-কেই প্রোডাকশন মডেল রাখা হয়েছে।
 
 ---
 
@@ -89,9 +89,9 @@
 ---
 
 ## ৯. শিরোনাম–সংবাদ মিল (Paired Module B) কীভাবে কাজ করে?
-Module B-কে উন্নত করে **Paired Architecture (`relation-paired-v2`)** করা হয়েছে (`ml/features.py`) — যেখানে শিরোনামের আলাদা TF-IDF (`8,000`), মূল সংবাদের আলাদা TF-IDF (`15,000`) এবং **৫টি প্রশিক্ষণ-ভিত্তিক Pairwise Similarity ফিচার** (`headline_word_overlap`, `headline_char3_overlap`, `headline_bigram_overlap`, `word_tfidf_cosine`, `char_ngram_cosine`) একসাথে balanced Logistic Regression (`C=2.0`) দিয়ে অনুমান করা হয়।
-- **নন-ওভাররাইটিং সতর্কতা (Non-Overwriting Warning):** মডেলটি কখনোই `relation_model_prediction`-কে জোর করে বদলে দেয় না; বরং শব্দগত মিল খুব কম হলে আলাদাভাবে `lexical_overlap_score` এবং `possible_mismatch_warning` দেখায়।
-- **গুরুত্বপূর্ণ সতর্কতা (Confounding):** ডেটাসেটে সব ৫৩৬টি `Unrelated` খবরের ৫২৭টিই (৯৮.৩%) `Earki.com` থেকে আসায় আলাদা **Synthetic Swapped-Headline Stress Test** (`n=50`) চালিয়ে দেখা গেছে—মডেল একাই মাত্র ২% বদলানো শিরোনাম ধরে, কিন্তু আমাদের নন-ওভাররাইটিং `possible_mismatch_warning` ৭৪% ক্ষেত্রে সতর্কতা দেয় (এবং আসল মিল থাকা শিরোনামে ০% মিথ্যা সতর্কতা দেয়)।
+Module B-কে উন্নত করে **Paired Architecture (`relation-paired-v2`)** করা হয়েছে (`ml/features.py`) — যেখানে শিরোনামের আলাদা TF-IDF (`8,000`), মূল সংবাদের আলাদা TF-IDF (`16,000`) এবং **৬টি Pairwise Similarity ও বাংলা স্টেমিং-ভিত্তিক ফিচার** একসাথে balanced Logistic Regression (`C=2.0`) দিয়ে অনুমান করা হয়।
+- **নন-ওভাররাইটিং সতর্কতা ও ৩-স্তরের ট্রায়াজ (Non-Overwriting Warning):** মডেলটি কখনোই `relation_model_prediction`-কে জোর করে বদলে দেয় না; বরং শব্দগত মিল কম হলে আলাদাভাবে `lexical_overlap_score`, `relation_assessment` (`Related` / `Possibly Unrelated` / `Insufficient Evidence`) এবং `possible_mismatch_warning` দেখায়।
+- **গুরুত্বপূর্ণ সতর্কতা (Confounding):** ডেটাসেটে সব ৫৩৬টি `Unrelated` খবরের ৫২৭টিই (৯৮.৩২%) `Earki.com` থেকে আসায় আলাদা **Isolated 200-Pair Swapped-Real Benchmark** চালিয়ে দেখা গেছে—বাইনারি মডেল একাই ১.৫% বদলানো শিরোনাম ধরে (৫০-জোড়া স্ট্রেস টেস্টে ৬.০%), কিন্তু আমাদের নন-ওভাররাইটিং ৩-স্তরের হাইব্রিড ট্রায়াজ/সতর্কতা **`৯৬.৫%`** ক্ষেত্রে গরমিল ধরে (৫০-জোড়ায় **`১০০.০%`**) মাত্র `২.০%` ফলস অ্যালার্ম সহ!
 
 ---
 
@@ -140,62 +140,63 @@ $$\text{শব্দের অবদান} = \text{TF-IDF}(w) \times \text{Coef
 
 ## ১৫. মডেলের আসল ফলাফল (Actual Results) এবং এর অর্থ কী?
 
-| মডিউল ও মডেল | Random Holdout (n=798) | Time excl. ID 1417 (n=2,447) | Canonical Source-Grouped (n=2,036) |
+| মডিউল ও মডেল | Random Holdout (n=798) | Time excl. ID 1417 (n=2,447) | Canonical Source-Grouped / OOF |
 |---|---|---|---|
-| **A1: LogReg (Content-Only)** | Acc 94.99% / F1 94.98 | Acc 81.90% | Acc 29.03% |
-| **A2: LogReg (C=1.0 বেসলাইন)** | Acc 94.74% / F1 94.73 | Acc 83.16% | Acc 29.03% |
-| **A3: Prod v2 (Val-Tuned C=3.0)** | **Acc 95.11% / F1 95.11** | **Acc 87.41%** | **Acc 29.17% / F1 22.92** |
-| **A3-Cal: Platt Sigmoid / Isotonic** | **Platt 95.49% (ECE 0.0104)** / Iso 94.74% | **Platt 98.77%** / Iso 98.65% | Isotonic val ECE **0.0000** |
-| **A4: Word+Char TF-IDF LogReg** | Acc 95.86% / F1 95.86 | Acc 89.50% | Acc 29.52% |
-| **A5: Linear SVM (H+C, C=2.0)** | Acc 95.61% / F1 95.61 | Acc **90.68%** | Acc 29.76% |
-| **B: Paired Relation-v2 (6 Sim)** | **Acc 98.62% / F1 97.04** | **Acc 95.71% / F1 91.42** | **Within-Fake (n=399): 94.99% / BalAcc 96.28%** |
+| **A1: LogReg (Content-Only)** | Acc 94.99% / F1 94.98 | Acc 81.90% | Grouped Acc 29.03% |
+| **A2: LogReg (C=1.0 বেসলাইন)** | Acc 94.74% / F1 94.73 | Acc 83.16% | Grouped Acc 29.03% |
+| **A3: Platt Sigmoid প্রোডাকশন (`fake-real-v3-sigmoid`)** | **Acc 95.24% (ECE 0.0181, Brier 0.0364)** | **Acc 98.45% (ECE 0.0161)** | Disjoint 3-Way (`1,913 / 638 / 638`, `LogLoss 0.1020`) |
+| **A3-Ref: Raw Tuned `LogReg C=3.0` (`fake_real_raw_logreg`)** | Acc 95.11% / F1 95.11 (`ECE 0.0846`) | Acc 87.41% *(87.42% w/ 1417)* | **Grouped 29.17% / `SGKF(5)` 50.51% OOF** *(70.18% fold mean)* |
+| **A4: Word+Char / Word+Char+LSA(64)** | Acc 95.86% / LSA 95.24% | Acc 89.50% / **LSA 92.40%** | `SGKF(5)` Word+Char 51.39% OOF |
+| **A5: Linear SVM (H+C, C=2.0)** | Acc 95.61% / F1 95.61 | Acc 90.68% | `Long-Fake Time Err: 21.72% (LSA 14.14%)` |
+| **B: Paired Relation-v2 (6 Sim)** | **Acc 98.62% / F1 97.04** | **Acc 95.71% / F1 91.42** | **Within-Fake: 94.99% (`BalAcc 96.28%`) / Domain-Grp `2.23%`** |
 
 **এই সংখ্যাগুলোর আসল মানে কী?**
-- **Random Split ও Near-Dup Grouped:** `Prod v2` র‍্যান্ডমে `৯৫.১১%`, `Platt` ক্যালিব্রেশনে `৯৫.৪৯%` (`ECE = ০.০১০৪`) এবং `Near-Dup Grouped`-এ `৯৬.৪৯%` পায়।
-- **Time-Based Split excl. ID 1417 (`n=2,447`):** ২০২৬-১২-১৮ তারিখের অসঙ্গত সারি (`Article ID 1417`, `Samakal News`) বাদ দিয়ে `Prod v2` ৮৭.৪১% (বাদ দেওয়ার আগে ৮৭.৪২% — প্রভাব নগণ্য), `Word+Char` ৮৯.৫০% এবং `LinearSVC` ৯০.৬৮% পায়।
-- **Canonical Source-Grouped ও LOGO পরীক্ষা (২৯.১৭%, এবং `StratifiedGroupKFold(5)` ৬৯.৪১%–৭০.৬৯%):** ২২টি ক্যাননিক্যাল ডোমেইনের ওপর `Cramér's V = 0.9862`! Leave-One-Publisher-Out পরীক্ষায় `Prothom Alo`, `Samakal`, `Ittefaq`, `Bangladesh Pratidin` ইত্যাদি মূলধারার পত্রিকাগুলো নিজেদের মধ্যে **৯৪.৮৫%–৯৮.৭২%** সাধারণীকরণ করলেও, `Facebook Page` (`১,৪২৬` ভুয়া) বাদ দিলে স্কোর **২.৫৯%** এবং `Earki.com` (`৫২৭` ভুয়া) বাদ দিলে **০.৩৮%**-এ নেমে যায়। অর্থাৎ ডেটাসেটই প্রকাশক ও শ্রেণিকে আলাদা করে রেখেছে!
-- **দৈর্ঘ্য-ভিত্তিক পক্ষপাত ও Long-Fake ভুল:** আসল খবর গড়ে ২৫০ শব্দ এবং ভুয়া খবর গড়ে ৫৩ শব্দ। বড় ভুয়া খবরে (`>=১৫০` শব্দ) `Prod v2`-তে `১৩.৮৩%` (র‍্যান্ডম) / `৩৫.৮৬%` (টাইম) ভুল হয় (`LinearSVC`-তে `১০.৬৪%` / `২১.৭২%`), কিন্তু লেখা কেটে ১০০ শব্দ করলে টাইম-স্প্লিটে ভুল বেড়ে `৭২.৯৮%` হয়ে যায়। তাই পূর্ণ টেক্সট রেখে `<২৫` শব্দের জন্য আলাদা `Short input` সতর্কতা দেওয়া হয়েছে।
-- **Paired Module B ও স্ট্রেস টেস্ট:** কেবল Fake খবরের ভেতরেও (`Within-Fake`) আমাদের Paired মডেল **৯৬.২৮% Balanced Acc** অর্জন করে। আর ২৫টি বাংলা প্রত্যয়-ছেঁটে (stemming) তৈরি `০.৪২` ভ্যালিডেশন কাটঅফে `possible_mismatch_warning` কৃত্রিম হেডলাইন অদলবদলের পরীক্ষায় **১০০.০%** গরমিল ধরে (মাত্র `২.০%` ফলস অ্যালার্ম সহ)!
+- **Disjoint 3-Way ক্যালিব্রেশন ও Random/Near-Dup:** `train_base (1,913) / cal_fit (638) / cal_val (638)`-এ শূন্য-লিকেজ পরীক্ষায় `Platt Sigmoid` (`fake-real-v3-sigmoid`) Random অ্যাকুরেসি ৯৫.২৪% ও ECE `০.১০৬৫` থেকে `০.০১৮১`-এ নামিয়ে আনে (Brier `০.০৫২৫ -> ০.০৩৬৪`); Raw LogReg `C=3.0` রেফারেন্স র‍্যান্ডমে ৯৫.১১% এবং Near-Dup Grouped-এ ৯৬.৪৯% পায়।
+- **Time-Based Split excl. ID 1417 (`n=2,447`):** ২০২৬-১২-১৮ তারিখের অসঙ্গত সারি (`Article ID 1417`, `Samakal News`) বাদ দিয়ে `LogReg C=3.0` ৮৭.৪১% (বাদ দেওয়ার আগে ৮৭.৪২% — প্রভাব নগণ্য), `Word+Char` ৮৯.৫০%, `LinearSVC` ৯০.৬৮% এবং `Word+Char+LSA(64)` **৯২.৪০%** পায়।
+- **Canonical Source-Grouped, `SGKF(5)` Pooled OOF ও `LOGO` পরীক্ষা:** ২২টি ক্যাননিক্যাল ডোমেইনের ওপর `Cramér's V = 0.9862`! Canonical Grouped-এ স্কোর ২৯.১৭%, nested `StratifiedGroupKFold(5)`-এ mixed-fold গড় `৭০.১৮%` হলেও সব ৩,৯৮৭ সারিতে **Pooled OOF ৫০.৫১%** (Macro-F1 ৩৫.৮৫%), এবং ২২-ডোমেইন `LOGO` OOF **৫০.০১%**: মূলধারার পত্রিকাগুলো (`Prothom Alo 97.50%`, `Samakal 98.63%`, `Bangladesh Pratidin 98.08%`, `Independent News 96.93%`, `Ittefaq 95.33%`, `News 24 93.41%`, `Jamuna TV 95.59%`) নিজেদের মধ্যে সাধারণীকরণ করলেও `Facebook Page` (`২.৩১%`) এবং `Earki.com` (`০.১৯%`) সম্পূর্ণ আলাদা থাকায় অদেখা প্রকাশকে ভেঙে পড়ে।
+- **দৈর্ঘ্য-ভিত্তিক পক্ষপাত ও Long-Fake ভুল:** আসল খবর গড়ে ২৫০ শব্দ এবং ভুয়া খবর গড়ে ৫৩ শব্দ। বড় ভুয়া খবরে (`>=১৫০` শব্দ) Raw `LogReg C=3.0`-তে `১৩.৮৩%` (র‍্যান্ডম) / `৩৫.৮৬%` (টাইম) ভুল হয় (`LinearSVC`-তে `২১.৭২%`, `Word+Char+LSA(64)`-এ **`১৪.১৪%`**), কিন্তু লেখা কেটে ১০০ শব্দ করলে টাইম-স্প্লিটে ভুল বেড়ে `৭২.৯৮%` হয়ে যায়। তাই পূর্ণ টেক্সট রেখে `<২৫` শব্দের জন্য আলাদা `Short input` সতর্কতা দেওয়া হয়েছে।
+- **Paired Module B ও স্ট্রেস টেস্ট:** কেবল Fake খবরের ভেতরেও (`Within-Fake`) আমাদের Paired মডেল **৯৬.২৮% Balanced Acc** অর্জন করে (যদিও Fake ডোমেইন-গ্রুপড স্প্লিটে `Earki` একচেটিয়া হওয়ায় স্কোর `২.২৩%` হয়)। আর ২৫টি বাংলা প্রত্যয়-ছেঁটে তৈরি `০.৪২` ভ্যালিডেশন কাটঅফে ৩-স্তরের হাইব্রিড ট্রায়াজ ও `possible_mismatch_warning` **`২০০`-জোড়া কৃত্রিম অদলবদল পরীক্ষায় `৯৬.৫%`** (`৫০`-জোড়ায় **`১০০.০%`**) গরমিল ধরে মাত্র `২.০%` ফলস অ্যালার্ম সহ!
 
 ---
 
 ## ১৬. সীমাবদ্ধতাসমূহ (Strict §15 Classification)
-1. **FIXED (সম্পূর্ণ ঠিক হয়েছে):** বাংলা হোল-ওয়ার্ড টোকেনাইজার, স্প্লিট-পূর্ব ডুপ্লিকেট অপসারণ, `Article ID 1417` লগিং ও টাইম-স্প্লিট থেকে আলাদা করা, Platt/Isotonic সম্ভাব্যতা ক্যালিব্রেশন, ভ্যালিডেশন কাটঅফ (`conf=0.55`, `OOV=0.50`, `short=25w`, `overlap=0.42`), ৬টি সুস্পষ্ট `prediction_status`, SVM ও ক্যালিব্রেটেড XAI, এবং `৯৪/৯৪` অটোমেটেড টেস্ট।
-2. **MITIGATED (আংশিকভাবে প্রশমিত হয়েছে):** `headline_consistency.joblib` পেয়ার্ড মডেল (`Within-Fake BalAcc ৯৬.২৮%`), ২৫টি বাংলা প্রত্যয় স্টেমার + নন-ওভাররাইটিং সতর্কতা (`১০০.০%` কৃত্রিম সোয়াপ সতর্কতা, `২.০%` ফলস অ্যালার্ম), এবং `content_only` ও `svm` তুলনামূলক আর্টিফ্যাক্ট।
-3. **DATASET-INTRINSIC (ডেটাসেটের নিজস্ব সীমাবদ্ধতা):** অদেখা প্রকাশকে ২৯.১৭% ফলস-ড্রপ (`Cramér's V = 0.9862`, `LOGO Facebook 2.59%` ও `Earki 0.38%`), `Earki.com` একাই `৯৮.৩%` `Unrelated` সারি দখল করা, এবং আসল বনাম ভুয়া খবরের দৈর্ঘ্যের ব্যবধান (`২৫০` বনাম `৫৩` শব্দ)।
+1. **FIXED (সম্পূর্ণ ঠিক হয়েছে):** বাংলা হোল-ওয়ার্ড টোকেনাইজার, স্প্লিট-পূর্ব ডুপ্লিকেট অপসারণ, `Article ID 1417` লগিং ও টাইম-স্প্লিট থেকে আলাদা করা, Disjoint 3-Way **Platt Sigmoid (`fake-real-v3-sigmoid`, ECE `0.0181`)** ক্যালিব্রেশন, ভ্যালিডেশন কাটঅফ (`conf=0.55`, `OOV=0.50`, `short=25w`, `overlap=0.42`), ৬টি সুস্পষ্ট `prediction_status`, SQLite-এ `headline` ও `content` আলাদা সংরক্ষণ + `details_json`, ৯৯.৯% কনফিডেন্স ডিসপ্লে ক্যাপ, এবং পোস্ট-ফাইনালাইজেশন **১০১/১০১ অটোমেটেড চেক (`49` pytest + `7` frontend unit + `45` integration)**।
+2. **MITIGATED (আংশিকভাবে প্রশমিত হয়েছে):** `headline_consistency.joblib` পেয়ার্ড মডেল (`Within-Fake BalAcc ৯৬.২৮%`), বাংলা প্রত্যয় স্টেমার + নন-ওভাররাইটিং ৩-স্তরের ট্রায়াজ (`২০০`-জোড়া সোয়াপ **`৯৬.৫%`**, `৫০`-জোড়া `১০০.০%`, `২.০%` ফলস অ্যালার্ম), এবং `content_only`, `svm` ও `word_char_lsa` (`14.14%` Long-Fake miss) তুলনামূলক বিশ্লেষণ।
+3. **DATASET-INTRINSIC (ডেটাসেটের নিজস্ব সীমাবদ্ধতা):** অদেখা প্রকাশকে ২৯.১৭% / `SGKF(5)` `৫০.৫১%` OOF ফলস-ড্রপ (`Cramér's V = 0.9862`, `LOGO Facebook 2.31%` ও `Earki 0.19%`), `Earki.com` একাই `৯৮.৩২%` `Unrelated` সারি দখল করা (`within_fake_domain_grouped 2.23%`), এবং আসল বনাম ভুয়া খবরের দৈর্ঘ্যের ব্যবধান (`২৫০` বনাম `৫৩` শব্দ)।
 4. **NEEDS NEW HUMAN-LABELLED DATA (নতুন মানব-লেবেলযুক্ত ডেটা প্রয়োজন):** উভয় শ্রেণির জন্য বহু-প্রকাশক ডেটাসেট ও স্যাটায়ার-বহির্ভূত বৈচিত্র্যময় Unrelated হেডলাইন-বডি জোড়া। এর জন্য `ml/annotation_workflow.py` ও `data/annotations/`-এ সম্পূর্ণ CSV টেমপ্লেট, গাইডলাইন ও সঠিক `Cohen's Kappa` ক্যালকুলেটর প্রস্তুত রাখা হয়েছে (কোনো কৃত্রিম ডেটা মেশানো হয়নি)।
-5. **OUTSIDE SCOPE (প্রজেক্ট স্কোপের বাইরে):** লাইভ ইন্টারনেট ফ্যাক্ট-চেকিং, GPU-ভিত্তিক BanglaBERT/LLM ট্রেইনিং, এবং ছবি বা ভিডিও ফরেনসিক্স।
+5. **OUTSIDE SCOPE (প্রজেক্ট স্কোপের বাইরে):** লাইভ ইন্টারনেট ফ্যাক্ট-চেকিং, GPU-ভিত্তিক BanglaBERT/LLM ট্রেইনিং (ঐচ্ছিক Colab স্ক্রিপ্ট হিসেবে সংরক্ষিত), এবং ছবি বা ভিডিও ফরেনসিক্স।
 
 ---
 
 ## ১৭. এই প্রজেক্টের প্রকৃত অবদান (Contribution) কী?
-একটি স্নাতক পর্যায়ের সফটওয়্যার ইঞ্জিনিয়ারিং প্রজেক্ট হিসেবে **Bangla NewsGuard**-এর মূল অবদান হলো:
+একটি স্নাতক পর্যায়ের সফটওয়্যার ইঞ্জিনিয়ারিং প্রজেক্ট হিসেবে **Bangla NewsGuard v1.0**-এর মূল অবদান হলো:
 - কেবল কাগজে-কলমে একটি অ্যাকুরেসি সংখ্যা দেখিয়ে থেমে না থেকে, **প্রকাশক-পক্ষপাত ও ডেটাসেটের অসঙ্গতি অডিট করে উন্মুক্তভাবে তুলে ধরা**;
-- ভুয়া/সত্য শনাক্তকরণের পাশাপাশি অব্যবহৃত `Relation` লেবেল দিয়ে **শিরোনাম–সংবাদ মিল যাচাই** ও বাংলা স্টেম-ভিত্তিক সতর্কতা যুক্ত করা;
-- **ক্যালিব্রেটেড সম্ভাব্যতা, নির্ণায়ক শব্দ-ভিত্তিক ব্যাখ্যা ও ৬টি সুস্পষ্ট অনিশ্চয়তা স্ট্যাটাসসহ** একটি সম্পূর্ণ বাংলা-প্রধান, CPU-বান্ধব, টেস্টিং-যাচাইকৃত পূর্ণাঙ্গ ওয়েব অ্যাপ্লিকেশন তৈরি করা।
+- ভুয়া/সত্য শনাক্তকরণের পাশাপাশি অব্যবহৃত `Relation` লেবেল দিয়ে **শিরোনাম–সংবাদ মিল যাচাই** ও বাংলা স্টেম-ভিত্তিক ৩-স্তরের সতর্কতা যুক্ত করা;
+- **শূন্য-লিকেজ Platt-ক্যালিব্রেটেড সম্ভাব্যতা (`fake-real-v3-sigmoid`), নির্ণায়ক শব্দ-ভিত্তিক ব্যাখ্যা ও ৬টি সুস্পষ্ট অনিশ্চয়তা স্ট্যাটাসসহ** একটি সম্পূর্ণ বাংলা-প্রধান, CPU-বান্ধব, টেস্টিং-যাচাইকৃত পূর্ণাঙ্গ ওয়েব অ্যাপ্লিকেশন তৈরি করা।
 
 ---
 
 ## ১৮. চূড়ান্ত ফাইনাল হ্যান্ডওভার ও সম্পূর্ণ নির্দেশিকা (Final Complete Handover)
 
-1. **মডেল নির্বাচন ও কারণ:** প্রোডাকশনে `fake_real_production.joblib` (`C=3.0` LogReg) + `fake_real_calibrated.joblib` (`Isotonic cv=5`, ভ্যালিডেশন ECE `0.0000`) + `headline_consistency.joblib` (`Paired LogReg C=2.0`) নির্বাচিত হয়েছে কারণ এগুলো `<১.২ ms` CPU গতিতে চলে, ভ্যালিডেশন-ক্যালিব্রেটেড সম্ভাব্যতা দেয় (`Platt` র‍্যান্ডম ECE `0.0104`), এবং সরাসরি শব্দ-ওজন ব্যাখ্যা (`ml/explain.py`) সমর্থন করে। পাশাপাশি `fake_real_svm.joblib` (`LinearSVC C=2.0`, টাইম-স্প্লিটে সর্বোচ্চ ৯০.৬৮%) ও `fake_real_content_only.joblib` অডিট ও তুলনার জন্য সংরক্ষিত আছে।
-2. **সবগুলো Joblib মডেলের তালিকা (`ml/artifacts/`, `scikit-learn 1.5.2`):**
-   - `fake_real_production.joblib` (`1,173,569 B`, SHA-256 `363e56cd0e2b14110274b90d4fdef524ca8778a02e81d585aaea01e7803ff6b2`) — প্রধান Module A শ্রেণিবিন্যাসক।
-   - `fake_real_calibrated.joblib` (`1,818,886 B`, SHA-256 `133159159e27fadd4867a3e7c02763e1ff5f2c19fcbe483a1dd02b4c356ddd2d`) — Isotonic ক্যালিব্রেটেড Module A।
-   - `fake_real_content_only.joblib` (`1,173,025 B`, SHA-256 `30f50b37e75a6b57f799d1c85ca3361ecc70f0585c31974e88edc14ff76ae654`) — শিরোনাম ছাড়া মূল-সংবাদ বেসলাইন।
-   - `fake_real_svm.joblib` (`1,173,485 B`, SHA-256 `73971ec526b127eb4b529aa38172207266aaca07b4154d4f83047cff66030f1b`, `fake_real_svc.joblib` সহ) — লিনিয়ার SVM মার্জিন তুলনামূলক মডেল।
-   - `headline_consistency.joblib` (`2,747,117 B`, SHA-256 `158dec4b097df5bd99c9d59aa90cbc7671c4f12de702d34500065f13c0151673`, `relation.joblib` সহ) — পেয়ার্ড Module B মডেল।
-3. **রিয়েল-টাইম প্রেডিকশন পাইপলাইন কীভাবে কাজ করে:** FastAPI সার্ভার চালু হলে `backend/app/services/predictor.py` একবার মেমোরিতে `fake_real_production.joblib` (বা ক্যালিব্রেটেড) ও `headline_consistency.joblib` এবং `.metadata.json` / `calibration_thresholds.json` লোড করে। ব্যবহারকারী `/api/analyze`-এ খবর পাঠালে `ml/predict_v2.py` উভয় মডেলে প্রেডিকশন চালায়, `ml/explain.py` শব্দ-ওজন ও অনিশ্চয়তা স্ট্যাটাস (`conf<0.55`, `OOV>0.50`, `<25w`) বের করে এবং বাংলা স্টেমিং-সহ `0.42` কাটঅফে আলাদা `possible_mismatch_warning` দেয়। মডেল না থাকলে সার্ভার কখনো নকল উত্তর না দিয়ে HTTP `503` (`Model unavailable`) দেয়।
+1. **মডেল নির্বাচন ও কারণ:** প্রোডাকশনে **`fake_real_production.joblib` (`fake-real-v3-sigmoid`, `Platt Sigmoid cv=5` over `C=3.0` LogReg)** + `headline_consistency.joblib` (`Paired LogReg C=2.0`) নির্বাচিত হয়েছে কারণ এগুলো দ্রুত CPU গতিতে চলে, শূন্য-লিকেজ ক্যালিব্রেটেড সম্ভাব্যতা দেয় (`cal_val LogLoss = 0.1020`, র‍্যান্ডম ECE `0.1065 -> 0.0181`), এবং ফোল্ড-গড় কো-এফিশিয়েন্ট ব্যাখ্যা (`ml/explain.py`) সমর্থন করে। পাশাপাশি `fake_real_raw_logreg.joblib`, `fake_real_svm.joblib` (`LinearSVC C=2.0`, টাইম-স্প্লিটে ৯০.৬৮%), ও `fake_real_content_only.joblib` অডিট ও তুলনার জন্য সংরক্ষিত আছে।
+2. **সবগুলো Joblib মডেলের তালিকা (`ml/artifacts/`, `scikit-learn==1.5.2`, `scipy==1.17.1`):**
+   - `fake_real_production.joblib` (`1,816,390 B`, SHA-256 `93f254719cd8a32c511291f5fd51060dec1c9199a87915d0da13ca35461a3b56`) — প্রোডাকশন `fake-real-v3-sigmoid` Module A শ্রেণিবিন্যাসক (`fake_real_calibrated.joblib` এর ক্যালিব্রেশন অ্যালিয়াস)।
+   - `fake_real_raw_logreg.joblib` (`1,173,569 B`, SHA-256 `1f8d7fb1961676d47d49274d2584932ebe45f3f5a7f4d784f7b75dffe2e6b98c`) — আনক্যালিব্রেটেড ঐতিহাসিক `LogReg C=3.0` রেফারেন্স (`fake-real-raw-v2` / পূর্বের `fake-real-v2`)।
+   - `fake_real_content_only.joblib` (`1,173,025 B`, SHA-256 `0ef26ded527b6b7ee411aa6fbf1b808ea2ac7b2a899443579772b3a64224cd2a`) — শিরোনাম ছাড়া মূল-সংবাদ বেসলাইন।
+   - `fake_real_svm.joblib` (`1,173,485 B`, SHA-256 `581d9c2ce69aeed04c89f4a2749d3839421f063545f37336e2c68c614a52a961`, `fake_real_svc.joblib` অ্যালিয়াস সহ) — লিনিয়ার SVM মার্জিন তুলনামূলক মডেল।
+   - `headline_consistency.joblib` (`2,747,117 B`, SHA-256 `b8859c4f25e5d661f834d6e40b88da57d9d69c263e210f1ac812bcbbdc268020`, `relation.joblib` অ্যালিয়াস সহ) — পেয়ার্ড Module B মডেল (`relation-paired-v2`)।
+3. **রিয়েল-টাইম প্রেডিকশন পাইপলাইন কীভাবে কাজ করে:** FastAPI সার্ভার চালু হলে `backend/app/services/predictor.py` একবার মেমোরিতে `fake_real_production.joblib` (`fake-real-v3-sigmoid`) ও `headline_consistency.joblib` এবং `.metadata.json` / `calibration_thresholds.json` লোড করে। ব্যবহারকারী `/api/analyze`-এ খবর পাঠালে `ml/predict_v2.py` উভয় মডেলে প্রেডিকশন চালায়, `ml/explain.py` শব্দ-ওজন ও অনিশ্চয়তা স্ট্যাটাস (`conf<0.55`, `OOV>0.50`, `<25w`) বের করে এবং বাংলা স্টেমিং-সহ `0.42` কাটঅফে আলাদা ৩-স্তরের `relation_assessment` ও `possible_mismatch_warning` দেয়। ফলাফল SQLite (`app.db`)-এ `headline`, `content` ও `details_json` সহ আলাদাভাবে সেভ হয় যেন `/result/:id` থেকে সম্পূর্ণ ব্যাখ্যা পুনরায় দেখানো যায়, এবং Frontend `99.9%` ক্যাপ সহ শতাংশ দেখায়। মডেল না থাকলে সার্ভার কখনো নকল উত্তর না দিয়ে HTTP `503` (`Model unavailable`) দেয়।
 4. **পুনরায় ট্রেইন ও পরীক্ষা চালানোর নির্ভুল কমান্ড:**
    ```powershell
    .\.venv\Scripts\python.exe -m ml.audit_dataset
    .\.venv\Scripts\python.exe -m ml.annotation_workflow
    .\.venv\Scripts\python.exe -u -m ml.experiments
    .\.venv\Scripts\python.exe -m ml.generate_charts
-   .\.venv\Scripts\python.exe -m pytest backend\tests\test_api.py tests\test_ml_pipeline.py tests\test_explainability.py tests\test_relation_stress.py tests\test_ultimate_verification.py -v
-   .\.venv\Scripts\python.exe scripts\run_integration_tests.py
+   .\.venv\Scripts\python.exe -m pytest -v
+   npm.cmd --prefix frontend run test
+   .\.venv\Scripts\python.exe -u scripts\run_integration_tests.py
    ```
-5. **চূড়ান্ত পরীক্ষার ফলাফল:** ফাইনাল সংস্করণে **`38` pytest + `41` integration + `15` Playwright browser UI = মোট `94/94` পরীক্ষাই পাস হয়েছে** (`oxlint` `0` এরর/`0` ওয়ার্নিং `123ms`, `vite build` `466ms`, `0` চাঙ্ক ওয়ার্নিং)।
+5. **চূড়ান্ত পরীক্ষার ফলাফল:** ফাইনাল ফাইনালাইজেশন সংস্করণে **`49` pytest + `7` frontend unit/nav + `45` live integration = মোট `101/101` স্বয়ংক্রিয় লোকাল পরীক্ষাই পাস হয়েছে** (`oxlint` `0` এরর/`0` ওয়ার্নিং `24` ফাইলে, `vite build` `459ms` / `308.88 kB` মূল বান্ডল ও `0` চাঙ্ক ওয়ার্নিং; এর পূর্বে `v1.0` UI-তে `44` Playwright ব্রাউজার চেকও সফলভাবে পাস হয়েছে)।
 6. **কেন কিছু সীমাবদ্ধতা এখনো আছে:** `BanglaFakeNews2025 v3` ডেটাসেটেই ভুয়া ও আসল খবরের প্রকাশক প্রায় সম্পূর্ণ আলাদা (`Cramér's V = 0.9862`) এবং `Unrelated` লেবেলের `৯৮.৩%` একটি মাত্র স্যাটায়ার সাইট (`Earki.com`) থেকে নেওয়া। নতুন বহু-প্রকাশক মানব-লেবেলযুক্ত ডেটা ছাড়া অ্যালগরিদম পরিবর্তন করে এই প্রকাশক-পক্ষপাত দূর করা সম্ভব নয় — আর এটিই এই গবেষণার সবচেয়ে গুরুত্বপূর্ণ প্রমাণিত আবিষ্কার।
 
 ---

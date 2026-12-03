@@ -1,9 +1,9 @@
 {
   "confidence_threshold": 0.55,
-  "generated_at": "2026-12-02T21:29:43.220520+00:00",
-  "note": "All thresholds selected strictly on disjoint cal_fit / cal_val splits; never tuned on holdout tests.",
   "oov_threshold": 0.5,
+  "short_input_words": 25,
   "overlap_threshold": 0.42,
   "selected_calibrator": "platt_sigmoid",
-  "short_input_words": 25
+  "generated_at": "2026-12-02T21:29:43.220520+00:00",
+  "note": "All thresholds selected strictly on disjoint cal_fit / cal_val splits; never tuned on holdout tests."
 }

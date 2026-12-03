@@ -24,10 +24,18 @@ Change with `BNG_RATE_LIMIT_PER_MINUTE`. Other endpoints are not throttled.
 
 ### GET /
 
-Service status (no model details beyond loaded/not-loaded).
+Service status and application version metadata.
 
 ```json
-{"service": "BanglaNewsGuard", "status": "ok", "model_loaded": true}
+{
+  "service": "BanglaNewsGuard",
+  "description": "A Machine Learning-Based Bangla Fake News Detection System",
+  "version": "v1.0",
+  "developer": "Md. Rafiul Karim",
+  "copyright": "© 2026 Md. Rafiul Karim. All rights reserved.",
+  "status": "ok",
+  "model_loaded": true
+}
 ```
 
 ### GET /api/health
@@ -35,9 +43,10 @@ Service status (no model details beyond loaded/not-loaded).
 ```json
 {
   "status": "ok",
+  "app_version": "v1.0",
   "model_loaded": true,
   "model": "Logistic Regression",
-  "model_version": "fake-real-v2",
+  "model_version": "fake-real-v3-sigmoid",
   "database": "ok"
 }
 ```
@@ -55,16 +64,16 @@ Real holdout & diagnostic metrics (`seed = 42`), read dynamically from
 {
   "status": "ok",
   "models": {
-    "fake_real": {"loaded": true, "model": "Logistic Regression", "version": "fake-real-v2", "production_artifact": "fake_real_production.joblib"},
+    "fake_real": {"loaded": true, "model": "Logistic Regression", "version": "fake-real-v3-sigmoid", "production_artifact": "fake_real_production.joblib", "calibration_method": "sigmoid"},
     "relation": {"loaded": true, "version": "relation-paired-v2", "production_artifact": "relation.joblib"}
   },
   "evaluation": {
-    "fake_real": {"task": "fake_real", "seed": 42, "splits": {"...": "..."}, "publisher_generalization": {"group_kfold_5": {}, "leave_one_publisher_out": []}},
-    "relation": {"task": "relation", "seed": 42, "splits": {"random_stratified": {"logreg_relation": {"accuracy": 0.985, "balanced_accuracy": 0.9716, "macro_f1": 0.9679}}}},
+    "fake_real": {"task": "fake_real", "seed": 42, "splits": {"...": "..."}, "publisher_generalization": {"group_kfold_5": {}, "stratified_group_kfold_5": {}, "leave_one_publisher_out": []}},
+    "relation": {"task": "relation", "seed": 42, "splits": {"random_stratified": {"logreg_relation": {"accuracy": 0.9862, "balanced_accuracy": 0.9723, "macro_f1": 0.9704}}}},
     "length_bias": {"task": "length_bias_diagnostics", "seed": 42, "splits": {"...": "..."}},
     "synthetic_stress": {"benchmark_type": "SYNTHETIC_STRESS_TEST_ONLY", "n_real_articles_tested": 50}
   },
-  "notes": ["Metrics are holdout metrics (seed 42). Random-split numbers measure same-publisher performance only; see canonical source-grouped, GroupKFold, and Leave-One-Publisher-Out results.", "Length-only baseline is strictly an evaluation diagnostic and is never used in production."]
+  "notes": ["Metrics are holdout metrics (seed 42). Random-split numbers measure same-publisher performance only; see canonical source-grouped, StratifiedGroupKFold, LOGO, and length-bias evaluations for generalization limits.", "Validation splits selected hyperparameters, calibration methods, and uncertainty/overlap thresholds — never test splits."]
 }
 ```
 
@@ -74,14 +83,15 @@ Headline numbers (random stratified split, `n = 798`, seed 42):
 
 | Model | Accuracy | Balanced Acc | Macro-F1 |
 |---|---|---|---|
-| Module A Prod v2 (`logreg_reg_tuned`, `C=3.0`) | 95.11% | 95.11% | 95.11% |
+| **Module A Production (`fake-real-v3-sigmoid`, Platt Sigmoid `C=3.0` cal holdout)** | **95.24%** | **95.24%** | **95.24%** |
+| Module A Raw LogReg Baseline (`logreg_reg_tuned`, `C=3.0`, historical `fake-real-raw-v2`) | 95.11% | 95.11% | 95.11% |
 | Module A Word+Char LogReg (`C=1.0`) | 95.86% | 95.86% | 95.86% |
+| Module A Word+Char+LSA (`TruncatedSVD=64`) | 95.24% | 95.24% | 95.24% |
 | Module A Baseline LogReg H+C (`C=1.0`) | 94.74% | 94.74% | 94.73% |
-| Module A Linear SVM H+C (`C=2.0`) | 95.61% | 95.61% | 95.61% |
-| Module A Platt Sigmoid / Isotonic (`CalibratedClassifierCV`) | 95.49% / 94.74% | 95.49% / 94.74% | 95.49% / 94.73% |
+| Module A Linear SVM H+C (`C=0.5`) | 95.61% | 95.61% | 95.61% |
 | Module B Paired v2 (`relation-paired-v2`, `C=2.0`) | 98.62% | 97.23% | 97.04% |
 
-Canonical source-grouped split (`n = 2,036`): Module A collapses to `29.17%` (`fake-real-v2`) / `29.03%` (`C=1.0`); `StratifiedGroupKFold(5)` averages `69.41%–70.69%`. Time-based split excluding anomalous `Article ID 1417` (`n = 2,447`): `fake-real-v2` `87.41%` (`87.42%` including `1417`), Word+Char `89.50%`, Linear SVM `90.68%`. Within-Fake Paired Module B (`n = 399`): `94.99%` acc / `96.28%` balanced acc. Full tables: `docs/results/MODEL_COMPARISON.md` & `ml/reports/EXPERIMENTS.md`.
+Canonical source-grouped split (`n = 2,036`): Module A collapses to `29.17%` (`logreg_reg_tuned` `C=3.0`) / `29.03%` (`C=1.0`); `StratifiedGroupKFold(5)` `logreg_word_balanced` achieves **`50.51%` Pooled OOF accuracy (`35.85%` Macro-F1)** (`70.18%` mixed-fold mean). Time-based split excluding anomalous `Article ID 1417` (`n = 2,447`): calibrated `platt_sigmoid` `98.45%` (`ECE 0.0161`), `logreg_reg_tuned` `87.41%` (`87.42%` including `1417`), Word+Char `89.50%`, Word+Char+LSA `92.40%`, Linear SVM `90.68%`. Within-Fake Paired Module B (`n = 399`): `94.99%` acc / `96.28%` balanced acc (`within_fake_domain_grouped`: `2.23%`). Full tables: `docs/MODEL_EVALUATION.md`, `docs/results/MODEL_COMPARISON.md` & `ml/reports/EXPERIMENTS.md`.
 
 ### POST /api/analyze — 201
 
@@ -110,7 +120,8 @@ Response (abridged — real values from the live server):
   "model_score": 0.9434,
   "probabilities": {"real": 0.0566, "fake": 0.9434},
   "model": "Logistic Regression",
-  "model_version": "fake-real-v2",
+  "model_version": "fake-real-v3-sigmoid",
+  "model_calibration_method": "sigmoid",
   "requires_verification": true,
   "disclaimer": "This is an automated ML prediction, not independent fact verification.",
   "headline": "রাজাকারের দল জামায়াত ইসলামীর সাথে এনসিপি জোট করলে আমি পদত্যাগ করব",
@@ -183,17 +194,16 @@ Errors:
 {
   "total": 4,
   "items": [
-    {"id": 4, "headline": "…", "text_excerpt": "…", "prediction": "fake_like", "display_label": "সম্ভাব্য ভুয়া", "model_score": 0.9434, "model_version": "fake-real-v2", "created_at": "2026-12-02T17:36:12.366649"}
+    {"id": 4, "headline": "…", "text_excerpt": "…", "prediction": "fake_like", "display_label": "সম্ভাব্য ভুয়া", "model_score": 0.9984, "model_version": "fake-real-v3-sigmoid", "created_at": "2026-12-02T17:36:12.366649"}
   ]
 }
 ```
 
-`limit` 1–100, `offset` ≥ 0. Only a 200-char excerpt is returned in the list.
+`limit` 1–100, `offset` ≥ 0. Only a 200-char excerpt of `content` is returned in the list (`headline` is stored separately).
 
 ### GET /api/history/{id}
 
-Full record, including the submitted content and the relation result
-(`relation` is `null` for records made before the relation model existed).
+Full record, including separate `headline` and `content`, `probabilities`, `relation`, and persisted JSON details (`model_calibration_method`, `prediction_status`, `explanation_fake_real`, `explanation_relation`, `explanation_summary_en`/`bn`, `uncertainty`, and `possible_mismatch_warning` for newly analyzed records; `null` for legacy pre-v1.0 records).
 Unknown id → `404 {"detail": "History item not found."}`.
 
 ### DELETE /api/history/{id} — 204

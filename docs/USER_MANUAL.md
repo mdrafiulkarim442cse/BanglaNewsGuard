@@ -89,14 +89,14 @@ The About page describes the project: its aim, its limits, and the dataset it wa
 
 These are the actual holdout numbers of the validation-tuned models (`seed = 42`):
 
-- **Fake/Real production (`fake-real-v2`, LogReg `C=3.0`):** **95.11%** accuracy / 95.11% Macro-F1 on random split (`n = 798`); baseline `C=1.0` 94.74%.
-- **Fake/Real comparison & calibrated models (random split):** Content-only LogReg `94.99%`, Word+Char LogReg `95.86%`, Linear SVM `95.61%`, Platt Calibrated `95.49%` (`ECE = 0.0104`), Isotonic Calibrated `94.74%` (`val ECE = 0.0000`).
-- **Headline–content paired model (`relation-paired-v2`):** **98.62%** accuracy / 97.04% Macro-F1 (`97.23%` balanced accuracy) on random split, and **94.99%** accuracy (`96.28%` balanced accuracy) when evaluated independently strictly inside Fake articles (`n = 399`); validation overlap cutoff `0.42` flags `100.0%` of isolated synthetic headline swaps (`2.0%` false alarm) without altering the model label.
+- **Fake/Real production (`fake-real-v3-sigmoid`, Platt Sigmoid `CalibratedClassifierCV` over LogReg `C=3.0`):** **95.24%** accuracy / **95.24%** Macro-F1 (`ECE = 0.0181`, `Brier = 0.0364`) on calibrated random split (`n = 798`); uncalibrated `logreg_reg_tuned` (`C=3.0`) historical baseline `95.11%` (`C=1.0` `94.74%`).
+- **Fake/Real comparison models (random split):** Content-only LogReg `94.99%`, Word+Char LogReg `95.86%`, Word+Char+LSA `95.24%`, Linear SVM `95.61%`, Isotonic Calibrated `94.99%` (`ECE = 0.0146`, `LogLoss = 0.1537`).
+- **Headline–content paired model (`relation-paired-v2`):** **98.62%** accuracy / **97.04%** Macro-F1 (`97.23%` balanced accuracy) on random split, and **94.99%** accuracy (`96.28%` balanced accuracy) when evaluated strictly inside Fake articles (`n = 399`); validation overlap cutoff `0.42` flags **96.5%** of `200` isolated swapped-Real headlines (`2.0%` false alarm) without altering the model label.
 
-Two honest limits:
+Three honest limits:
 
-- On a canonical source-grouped split (`n = 2,036`, testing on publishers the model never saw), Fake/Real accuracy falls to **29.17%** (`49.57%` balanced acc; `StratifiedGroupKFold(5)` `69.41%–70.69%`). The model does **not** generalise reliably across skewed source groups (`Facebook Page` LOGO `2.59%`, `Earki.com` LOGO `0.38%`).
-- On a time-based split excluding anomalous `Article ID 1417` (`n = 2,447`), `fake-real-v2` scores **87.41%** (`87.42%` including `1417`), Word+Char `89.50%`, Linear SVM `90.68%`. Explicit `prediction_status` badges (`Normal prediction`, `Low confidence`, `Unusual input`, `Short input`, `High unseen vocabulary`, `Model unavailable`) report uncertainty transparently.
+- On a canonical source-grouped split (`n = 2,036`, testing on publishers the model never saw), Fake/Real accuracy falls to **29.17%** (`49.57%` balanced acc), **50.51%** Pooled OOF on nested 5-fold `StratifiedGroupKFold` (`35.85%` Macro-F1), and **50.01%** Pooled OOF across `22`-domain `LOGO`. The model does **not** generalise reliably across skewed source groups (`Facebook Page` LOGO `2.31%`, `Earki.com` LOGO `0.19%`).
+- On a time-based split excluding anomalous `Article ID 1417` (`n = 2,447`), `fake-real-v3-sigmoid` (`platt_sigmoid`) scores **98.45%** (`ECE 0.0161`), while uncalibrated `logreg_reg_tuned` (`C=3.0`) scores **87.41%** (`87.42%` including `1417`), Word+Char `89.50%`, Word+Char+LSA `92.40%`, and Linear SVM `90.68%`. Explicit `prediction_status` badges (`Normal prediction`, `Low confidence`, `Unusual input`, `Short input`, `High unseen vocabulary`, `Model unavailable`) report uncertainty transparently.
 
 ## If something goes wrong
 

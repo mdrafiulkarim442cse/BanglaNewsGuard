@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { ErrorBanner, Icon, LoadingSpinner, ModelStatusBanner, PageHeader, PrimaryLink, StatCard } from '../components/ui'
 import { useLang } from '../i18nContext'
@@ -61,7 +62,7 @@ export default function Home() {
 
           <div className="mt-8 flex flex-wrap gap-3">
             <PrimaryLink to="/analyze">{t('home.hero.ctaAnalyze')}</PrimaryLink>
-            <a href="/dashboard" className="btn-ghost-dark">{t('home.hero.ctaDashboard')}</a>
+            <Link to="/dashboard" className="btn-ghost-dark">{t('home.hero.ctaDashboard')}</Link>
           </div>
 
           <div className="mt-10 flex flex-wrap gap-3">

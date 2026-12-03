@@ -289,3 +289,100 @@ def test_clear_all_history_and_partial_relation_unavailable(tmp_path):
         assert cleared.status_code == 200
         assert cleared.json()["deleted"] == 2
         assert client.get("/api/history").json()["total"] == 0
+
+
+def test_history_stores_headline_and_content_separately_and_migrates_legacy_db(tmp_path):
+    """Task D: Separate headline/content persistence, rich details reload, and idempotent legacy SQLite migration."""
+    import sqlite3
+    from backend.app.db import init_db, make_engine
+
+    legacy_db = tmp_path / "legacy_app.db"
+    con = sqlite3.connect(legacy_db)
+    con.execute(
+        """
+        CREATE TABLE analyses (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            headline VARCHAR(500),
+            content TEXT NOT NULL,
+            prediction VARCHAR(20) NOT NULL,
+            display_label VARCHAR(50) NOT NULL,
+            model_score FLOAT,
+            prob_real FLOAT,
+            prob_fake FLOAT,
+            model_version VARCHAR(100),
+            relation_prediction VARCHAR(20),
+            relation_display_label VARCHAR(50),
+            relation_score FLOAT,
+            created_at DATETIME NOT NULL
+        )
+        """
+    )
+    con.execute(
+        """
+        INSERT INTO analyses
+        (headline, content, prediction, display_label, model_score, prob_real, prob_fake, model_version, relation_prediction, relation_display_label, relation_score, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            "পুরোনো শিরোনাম",
+            "পুরোনো শিরোনাম পুরোনো সংবাদের মূল অংশ",
+            "real_like",
+            "সম্ভাব্য সত্য",
+            0.88,
+            0.88,
+            0.12,
+            "fake-real-v3-sigmoid",
+            "related",
+            "সম্পর্কিত",
+            0.91,
+            "2026-12-01 10:00:00",
+        ),
+    )
+    con.commit()
+    con.close()
+
+    # Running init_db twice must add details_json cleanly and stay idempotent
+    engine = make_engine(legacy_db)
+    init_db(engine)
+    init_db(engine)
+    engine.dispose()
+
+    settings = Settings(
+        production_path=PROJECT_ROOT / "ml" / "artifacts" / "fake_real_production.joblib",
+        relation_path=PROJECT_ROOT / "ml" / "artifacts" / "relation.joblib",
+        db_path=legacy_db,
+    )
+    with TestClient(create_app(settings)) as client:
+        # 1. Legacy concatenated record remains intact and readable without crashing
+        leg = client.get("/api/history/1")
+        assert leg.status_code == 200
+        leg_body = leg.json()
+        assert leg_body["headline"] == "পুরোনো শিরোনাম"
+        assert leg_body["content"] == "পুরোনো শিরোনাম পুরোনো সংবাদের মূল অংশ"
+        assert leg_body["explanation_fake_real"] is None
+        assert leg_body["relation"]["prediction"] == "related"
+
+        # 2. New record saves headline & content strictly separately and restores full analysis details
+        hl = "ঢাকায় আজ হালকা বৃষ্টির সম্ভাবনা"
+        body_text = "ঢাকা, ১ ডিসেম্বর — বাংলাদেশ আবহাওয়া অধিদপ্তর জানিয়েছে, আজ রাজধানী ঢাকাসহ দেশের বিভিন্ন এলাকায় হালকা থেকে মাঝারি বৃষ্টি হতে পারে।"
+        created = client.post("/api/analyze", json={"headline": hl, "content": body_text})
+        assert created.status_code == 201, created.text
+        rec_id = created.json()["id"]
+
+        hist_list = client.get("/api/history").json()
+        assert hist_list["total"] == 2
+        newest_summary = hist_list["items"][0]
+        assert newest_summary["headline"] == hl
+        assert not newest_summary["text_excerpt"].startswith(hl)
+
+        reloaded = client.get(f"/api/history/{rec_id}")
+        assert reloaded.status_code == 200
+        rel_body = reloaded.json()
+        assert rel_body["headline"] == hl
+        assert rel_body["content"] == body_text
+        assert rel_body["model_calibration_method"] == created.json()["model_calibration_method"]
+        assert rel_body["explanation_fake_real"]["top_features"] == created.json()["explanation_fake_real"]["top_features"]
+        assert rel_body["explanation_relation"]["top_features"] == created.json()["explanation_relation"]["top_features"]
+        assert rel_body["relation"]["relation_assessment"] == created.json()["relation"]["relation_assessment"]
+        assert rel_body["explanation_summary_bn"] == created.json()["explanation_summary_bn"]
+        assert rel_body["uncertainty"] == created.json()["uncertainty"]

@@ -7,8 +7,7 @@ free Vercel deployment — with its limitations stated honestly.
 
 ## 1. Local deployment (required, verified)
 
-This is the deployment that has been tested end-to-end (31 unit tests,
-41 live integration tests, 15 browser checks, 0 lint errors/warnings, 0 Vite chunk warnings — see `TEST-REPORT.md`).
+This is the local academic deployment verified end-to-end (see `TEST-REPORT.md` and `docs/FYDP_FINALIZATION_TEST_REPORT.md` for latest test counts, `oxlint`, and clean `vite build`).
 
 ### Requirements
 
@@ -107,8 +106,7 @@ login, so it does not hit the MCP scope bug.
 
 - Hobby tier: 100 GB bandwidth/month, serverless function execution
   limits, no persistent filesystem (history ephemeral, as above).
-- The model artifacts (~4 MB) are bundled with the deployment; the
-  first request after a cold start loads them (a few seconds).
+- The `ml/artifacts/` directory (`13.24 MB` across 8 files; `4.35 MB` for the 2 active production models) would be uploaded with the deployment unless filtered; cold start loads the production artifacts into memory.
 - No database is provisioned — do not expect history to survive
   between visits.
 

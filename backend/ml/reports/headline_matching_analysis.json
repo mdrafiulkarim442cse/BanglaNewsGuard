@@ -1,10 +1,10 @@
 {
-  "matched_median_score": 0.8233,
   "n_val_matched_real": 305,
   "n_val_swapped_pairs": 305,
+  "matched_median_score": 0.8233,
+  "swapped_median_score": 0.15,
   "selected_overlap_threshold": 0.42,
   "selection_criterion": "Maximize validation swapped mismatch recall subject to <= 5.0% false warning on matched validation Real articles.",
-  "swapped_median_score": 0.15,
   "threshold_sweep": [
     {
       "threshold": 0.22,

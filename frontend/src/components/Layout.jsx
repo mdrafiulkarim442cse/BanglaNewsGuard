@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useLang } from '../i18nContext'
 import { useTheme } from '../themeContext'
+import Footer from './Footer'
 
 export default function Layout() {
   const { t, toggle, lang } = useLang()
@@ -39,7 +40,7 @@ export default function Layout() {
                   `rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200 ${
                     isActive
                       ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/30'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 hover:shadow-sm'
                   }`
                 }
               >
@@ -52,7 +53,7 @@ export default function Layout() {
               aria-label={`Theme: ${theme} (currently ${resolvedTheme}). Activate to change theme.`}
               title={`Theme: ${theme}`}
               data-testid="theme-toggle"
-              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm transition hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm transition hover:bg-slate-50 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <span aria-hidden="true" className="inline-block align-[-2px]">
                 {resolvedTheme === 'dark' ? (
@@ -78,24 +79,7 @@ export default function Layout() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <Outlet />
       </main>
-      <footer className="relative mt-8 overflow-hidden bg-ink-950 text-slate-400 dark:bg-slate-950 dark:text-slate-400">
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400 to-transparent" aria-hidden="true" />
-        <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-[36rem] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-3xl" aria-hidden="true" />
-        <div className="relative mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm sm:px-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p>
-              <span className="font-display font-bold text-white">BanglaNewsGuard</span>
-              {' · '}{t('footer.tag')}
-            </p>
-            <p className="text-slate-500 dark:text-slate-400">{t('footer.note')}</p>
-          </div>
-          <div className="flex flex-col gap-1 border-t border-white/10 pt-4 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-            <p>{t('footer.credit')}</p>
-            <p>{t('footer.copyright')}</p>
-            <p>{t('footer.version')}</p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   )
 }

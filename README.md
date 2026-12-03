@@ -1,16 +1,13 @@
-# BanglaNewsGuard
+# BanglaNewsGuard (v1.0)
 
-Machine learning-based Bangla fake news detection — an explainable
-full-stack web app. DIU CSE final-year individual development project.
+**An Explainable Machine Learning-Based Bangla Fake News Detection System**  
+**Designed & Developed by Md. Rafiul Karim** · *Final Year Design Project (FYDP), Dept. of CSE, Daffodil International University*  
+© 2026 Md. Rafiul Karim. All rights reserved. *(Applies to original project code, design, and documentation; third-party libraries and datasets remain under their respective licenses.)*
 
-**Title:** "Design and Development of an Explainable Bangla News
-Analysis System for Fake-News Classification and Headline–Content
-Mismatch Detection"
+**Academic Thesis Title:** "Design and Development of an Explainable Bangla News Analysis System for Fake-News Classification and Headline–Content Mismatch Detection"
 
-**Full documentation:** [`DOCUMENTATION.md`](DOCUMENTATION.md) (pre-dataset
-era — superseded by the completion report where it conflicts),
-[`docs/FINAL_PROJECT_COMPLETION_REPORT.md`](docs/FINAL_PROJECT_COMPLETION_REPORT.md)
-(current state, 2026-12-02),
+**Full documentation:** [`DOCUMENTATION.md`](DOCUMENTATION.md) (historical v0.1.0 pre-dataset snapshot — superseded where it conflicts),
+[`docs/FINAL_PROJECT_COMPLETION_REPORT.md`](docs/FINAL_PROJECT_COMPLETION_REPORT.md),
 [`docs/DATASET_AUDIT.md`](docs/DATASET_AUDIT.md),
 [`docs/REPOSITORY_AUDIT.md`](docs/REPOSITORY_AUDIT.md),
 [`docs/UPGRADE_AUDIT.md`](docs/UPGRADE_AUDIT.md),
@@ -23,7 +20,7 @@ era — superseded by the completion report where it conflicts),
 Title-defense & final-defense packages: [`docs/title-defense/`](docs/title-defense/),
 [`docs/final-defense/`](docs/final-defense/).
 
-## Status — 2026-12-03 (version 1.0.0, Reliability, Leak-Free Calibration & Explainability)
+## Status — Version v1.0 (2026-12-03, Official Release)
 
 **Complete for local CPU use.** The real dataset is preserved unmodified in `data/raw/`, leak-free 3-way calibrated production (`fake-real-v3-sigmoid`) and paired relation (`relation-paired-v2`) models are trained and verified, and full audit/evaluation/UI/test upgrades are complete.
 
@@ -131,8 +128,11 @@ banglanewsguard/
 ├── backend/app/         FastAPI + Pydantic + SQLite history
 ├── backend/ml/reports/  Mirrored dataset_audit.json & dataset_statistics.csv
 ├── ml/                  audit, experiments, chart generation, explainability
-│   ├── artifacts/       4 trained models + metadata (fake_real_production,
-│   │                    fake_real_content_only, fake_real_svc, relation)
+│   ├── artifacts/       Calibrated & comparison models + metadata
+│   │                    (fake_real_production [fake-real-v3-sigmoid],
+│   │                     fake_real_calibrated, fake_real_raw_logreg,
+│   │                     fake_real_content_only, fake_real_svm/svc,
+│   │                     headline_consistency / relation)
 │   └── reports/         dataset_audit.json, dataset_statistics.csv,
 │                        *_evaluation.json, EXPERIMENTS.md
 ├── data/raw/            BanglaFakeNews2025 v3 (originals, never modified)
@@ -140,9 +140,6 @@ banglanewsguard/
 │                        title-defense/, and final-defense/
 ├── scripts/             run_integration_tests.py, Windows .bat/.ps1 helpers
 ├── api/                 Vercel ASGI entry + slim requirements
-├── mcp_server.py        MCP server (FastMCP: analyze_news, metrics,
-│                        health, history, statistics)
-├── mcp/                 MCP setup guide + requirements
 └── start.bat            one-click Windows start
 ```
 
@@ -217,8 +214,8 @@ uncertainty warning and a limitations section with the grouped-split
 numbers. The Methodology page shows the live metrics from
 `/api/model/metrics`.
 
-Verification 2026-12-03: `npm.cmd --prefix frontend run build` → **passed**
-in `464ms` (`React.lazy` code-split: `300.82 kB` main chunk, `369.29 kB` async Dashboard, **0 chunk warnings**). `npm.cmd --prefix frontend run lint` → **0 errors, 0 warnings** (`19` files, `104` rules).
+Verification 2026-12-03 (merged v1.0 tree, Linux): `npm --prefix frontend run build` → **passed**
+in `1.21s` (`React.lazy` code-split: `320.12 kB` main chunk, `369.61 kB` async Dashboard, **0 chunk warnings**). `npm --prefix frontend run lint` → **0 errors, 0 warnings** (`34` files, `104` rules). `npm --prefix frontend run test` → **13 passed, 0 failed**; `npx vitest run` → **32 passed, 0 failed**.
 
 ## Deploy on Vercel (free Hobby tier) — prepared, not deployed
 
@@ -245,35 +242,35 @@ the Vercel dashboard and redeploy once. History does **not** persist
 on Vercel (ephemeral `/tmp` filesystem). Full details:
 [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md).
 
-## Tests — 2026-12-03 (see `TEST-REPORT.md`)
+## Tests — 2026-12-03 (see `TEST-REPORT.md` & `docs/FYDP_FINALIZATION_TEST_REPORT.md`)
 
-- Unit tests: **58 passed** (`pytest backend/tests/test_api.py backend/tests/test_history_relation.py tests/test_ml_pipeline.py tests/test_explainability.py tests/test_relation_stress.py tests/test_ultimate_verification.py tests/test_sample_loader.py tests/test_calibration_and_leakage.py`).
-- Live integration (`python scripts/run_integration_tests.py`): no-model mode `14` passed, real-model mode `31` passed (`45` total) — including headline-only, content-only, headline+content, real fake article, `GET /api/samples/status` (`2,000` Fake + `2,000` Real), alternating `Fake -> Real -> Fake -> Real` sample draws, sample-to-`/api/analyze` round-trip, and separate headline/content history detail.
-- Frontend tests (Vitest, `npx vitest run`): **32 passed** (4 test files: component rendering, language switch + English-title policy, theme persistence, routing/navigation).
-- Browser checks (Playwright Chromium): **not yet run** — 8 real E2E tests exist in `tests/e2e/` but have not been executed (no Chromium installed yet); see `tests/e2e/README.md`. No Playwright result is claimed.
-- **Total: 135 passed, 0 failed** (`0` lint warnings, `0` build warnings).
+- Backend & ML Unit / Leakage / API / DB Migration Tests (`pytest -v`): **60 passed, 0 failed** (`backend/tests/test_api.py` 15, `backend/tests/test_history_relation.py` 11, `tests/test_calibration_and_leakage.py` 6, `tests/test_explainability.py` 6, `tests/test_ml_pipeline.py` 9, `tests/test_relation_stress.py` 2, `tests/test_sample_loader.py` 4, `tests/test_ultimate_verification.py` 7).
+- Frontend Unit & Navigation Tests (`npm --prefix frontend run test`): **13 passed, 0 failed** (`tests/branding.test.mjs` 6, `tests/formatConfidence.test.mjs` 4, `tests/navigation.test.mjs` 3 — `formatConfidencePct` `99.9%` cap & `<Link>` SPA navigation).
+- Frontend Component Tests (`npx vitest run`): **32 passed, 0 failed** (component rendering, language switch, theme persistence, routing/navigation).
+- Live integration (`python -u scripts/run_integration_tests.py`, re-run in the merged tree):
+  no-model mode `14` passed, real-model mode `31` passed (**45 total**, `--bypass-lock` safe alongside active `:5173`) — including
+  headline-only, content-only, headline+content, real fake article,
+  `GET /api/samples/status` (`2,000` Fake + `2,000` Real), alternating
+  `Fake -> Real -> Fake -> Real` sample draws, separate DB `headline` &
+  `content` + `details_json` persistence, and sample-to-`/api/analyze` round-trip.
+- Frontend Static Analysis & Build: `oxlint` **0 errors, 0 warnings** (`34` files), `vite build` **passed** (`1.21s`, `0` chunk warnings).
+- MCP Server (stdio smoke check): **passed** (5 tools, health ok, metrics `0.9524` / ECE `0.0181`, real `0.931` / fake `0.996`, history round-trip).
+- **Merged total: 150 passed, 0 failed.** Playwright E2E: **8 tests written in `tests/e2e/`, 0 executed — no result claimed** (the previous `44` passing claim was withdrawn: no Playwright evidence existed in the `v1.0-Final` tree).
 
-## MCP server (for AI assistants)
+## Dataset Attribution & Citation
 
-`mcp_server.py` exposes the same trained models to MCP clients
-(Claude Desktop, VS Code) as tools — `analyze_news`,
-`get_model_metrics`, `get_health`, `get_history`, `get_statistics` —
-reusing the FastAPI backend's `Predictor` and SQLite history, with
-nothing retrained. Setup:
+- **Dataset:** BanglaFakeNews2025 v3
+- **Source:** Mendeley Data (https://data.mendeley.com/datasets/c6hf7g5f3t/3)
+- **Official DOI:** `10.17632/c6hf7g5f3t.3`
+- **License:** CC BY 4.0
 
-```powershell
-pip install -r ml/requirements.txt
-pip install -r backend/requirements.txt
-pip install -r mcp/requirements.txt
-python mcp_server.py
-```
+Original dataset created by Samia Maliha and Md. Shahrukh Hossain (Bangladesh University of Professionals), supervised by Md. Musfique Anwar (Jahangirnagar University). BanglaNewsGuard uses only the unmodified Bangla Excel records and makes no claim of ownership over the dataset.
 
-Full guide (Claude Desktop + VS Code config): [`mcp/README.md`](mcp/README.md).
+## AI Prediction Disclaimer
 
-## Dataset citation
+BanglaNewsGuard provides machine-learning-based predictions and analytical insights. These predictions do not independently verify the factual truth of a news article. Users should consult reliable sources before making important decisions based on news content.
 
-BanglaFakeNews2025, Version 3. Mendeley Data,
-https://data.mendeley.com/datasets/c6hf7g5f3t/3,
-DOI 10.17632/c6hf7g5f3t.3, CC BY 4.0. Contributors: Samia Maliha,
-Md. Shahrukh Hossain (Bangladesh University of Professionals);
-supervisor Md. Musfique Anwar (Jahangirnagar University).
+---
+
+**BanglaNewsGuard** · Version **v1.0** · **Designed & Developed by Md. Rafiul Karim**  
+© 2026 Md. Rafiul Karim. All rights reserved.

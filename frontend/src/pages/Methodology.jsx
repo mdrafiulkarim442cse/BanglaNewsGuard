@@ -73,35 +73,38 @@ export default function Methodology() {
       <PageHeader
         eyebrow="Methodology"
         title="Methodology, Calibration, Thresholds & Bias Audits"
-        subtitle={t('methodology.subtitle')}
+        subtitle="Dataset audit, validation-tuned models, probability calibration, length diagnostics, and paired consistency — live from /api/model/metrics."
       />
 
       {loading && <LoadingSpinner label={t('common.loading')} />}
-      {error && <ErrorBanner title={t('methodology.metricsUnavailable')} message={error} />}
+      {error && <ErrorBanner title="Metrics unavailable" message={error} />}
       {data?.status === 'no_model' && (
-        <ErrorBanner title={t('methodology.noModelTitle')} message={t('methodology.noModelText')} />
+        <ErrorBanner title="No model trained yet" message="Train with python -m ml.experiments (needs BanglaFakeNews2025 v3 in data/raw/)." />
       )}
 
       <section className="card p-6">
         <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">Dataset, Near-Duplicates & Date Anomaly Audit — BanglaFakeNews2025 v3</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          {t('methodology.datasetText')}
+          DOI <code className="rounded bg-slate-100 px-1">10.17632/c6hf7g5f3t.3</code> (CC BY 4.0). 4,000 Bangla articles (2,000 Real / 2,000 Fake);
+          13 normalized duplicates removed before splits (3,987 unique articles across 3,946 near-duplicate clusters). Canonicalizing publisher aliases yields
+          22 canonical domains with <strong>Cramér&apos;s V = 0.9862</strong>: <code className="rounded bg-slate-100 px-1">Facebook Page</code> (1,432) and{' '}
+          <code className="rounded bg-slate-100 px-1">Earki.com</code> (527) comprise 97.95% of fake records.
         </p>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          <li><strong>Date Anomaly (§8):</strong> {t('methodology.dateAnomalyText')} (<code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">n = {fakeReal?.date_anomaly_exclusion?.time_based_clean_n || 2447}</code>).</li>
-          <li><strong>Relation Confounding:</strong> {t('methodology.relationConfText')}</li>
-          <li>{t('methodology.leakageText')}</li>
+          <li><strong>Date Anomaly (§8):</strong> Article ID <code className="rounded bg-slate-100 px-1">1417</code> (Real file, <code className="rounded bg-slate-100 px-1">2026-12-18</code>) is preserved in <code className="rounded bg-slate-100 px-1">data/raw/</code> and excluded cleanly from time-based evaluation (<code className="rounded bg-slate-100 px-1">n = {fakeReal?.date_anomaly_exclusion?.time_based_clean_n || 2447}</code>).</li>
+          <li><strong>Relation Confounding:</strong> Related 3,464 / Unrelated 536 — 100% of Unrelated rows lie in Fake (527 / 536 are Earki.com satire).</li>
+          <li>Domain, Source, F-Type, Relation, and Article ID never enter any prediction feature matrix.</li>
         </ul>
       </section>
 
       <section className="card p-6">
         <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">Production Models, Artifacts & Validation-Derived Thresholds</h2>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          <li><strong>Module A — Fake/Real (production):</strong> {t('methodology.moduleAText')} (<code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{data?.models?.fake_real?.calibration_method || 'sigmoid'}</code>, version <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{data?.models?.fake_real?.version || 'fake-real-v3-sigmoid'}</code>, SHA <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{data?.models?.fake_real?.artifact_sha256_prefix || 'verified'}</code>).</li>
-          <li><strong>Module B — Paired Consistency (production):</strong> {t('methodology.moduleBText')} (<code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{data?.models?.relation?.version || 'relation-paired-v2'}</code>).</li>
-          <li><strong>CPU Dense Semantic Baseline &amp; Cloud GPU Script:</strong> {t('methodology.lsaText')}</li>
-          <li><strong>Validation-Calibrated Thresholds (§6 &amp; §7, disjoint 3-way split):</strong> {t('methodology.thresholdsLead')} <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.confidence_threshold ?? 0.55}</code>{t('methodology.thresholdsOov')} <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.oov_threshold ?? 0.5}</code>{t('methodology.thresholdsShort')} <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.short_input_words ?? 25}</code> {t('methodology.thresholdsWords')} <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.overlap_threshold ?? 0.42}</code>.</li>
-          <li><strong>Non-Overwriting Warnings:</strong> {t('methodology.nonOverwriteText')}</li>
+          <li><strong>Module A — Fake/Real (production):</strong> Word (1–2g) TF-IDF (<code className="rounded bg-slate-100 px-1">[\w\u0980-\u09FF]+</code>) + validation-tuned Logistic Regression (<code className="rounded bg-slate-100 px-1">C = 3.0</code>) calibrated via <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.calibration_method || 'sigmoid'}</code> (version <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.version || 'fake-real-v3-sigmoid'}</code>, SHA <code className="rounded bg-slate-100 px-1">{data?.models?.fake_real?.artifact_sha256_prefix || 'verified'}</code>).</li>
+          <li><strong>Module B — Paired Consistency (production):</strong> Separate Headline TF-IDF + Content TF-IDF + 6 Pairwise &amp; Bangla-stem Similarity features + balanced LogReg (<code className="rounded bg-slate-100 px-1">{data?.models?.relation?.version || 'relation-paired-v2'}</code>) paired with 3-state triage (<code className="rounded bg-slate-100 px-1">Related</code> / <code className="rounded bg-slate-100 px-1">Possibly Unrelated</code> / <code className="rounded bg-slate-100 px-1">Insufficient Evidence</code>).</li>
+          <li><strong>CPU Dense Semantic Baseline &amp; Cloud GPU Script:</strong> Word+Char TF-IDF + <code className="rounded bg-slate-100 px-1">TruncatedSVD(64)</code> LSA benchmarked cleanly on CPU (<code className="rounded bg-slate-100 px-1">92.40%</code> temporal accuracy); BanglaBERT/mBERT GPU benchmarking documented in <code className="rounded bg-slate-100 px-1">ml/colab_banglabert_experiment.py</code> (host has 7.68 GB RAM CPU-only without torch).</li>
+          <li><strong>Validation-Calibrated Thresholds (§6 &amp; §7, disjoint 3-way split):</strong> confidence cutoff <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.confidence_threshold ?? 0.55}</code>, OOV cutoff <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.oov_threshold ?? 0.5}</code>, short input &lt; <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.short_input_words ?? 25}</code> words, composite overlap cutoff <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 dark:bg-slate-800">{thresholds?.overlap_threshold ?? 0.42}</code>.</li>
+          <li><strong>Non-Overwriting Warnings:</strong> Mismatch warnings and short-input/OOV alerts never alter trained model predictions.</li>
         </ul>
       </section>
 
@@ -217,12 +220,10 @@ export default function Methodology() {
         <section className="space-y-4">
           <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100">Probability Calibration (Leak-Free 3-Way Split: Raw vs. Platt Sigmoid vs. Isotonic vs. LinearSVC+Platt)</h2>
           {calData.leakage_audit && (
-            <p className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/60 px-4 py-2.5 text-xs text-sky-950 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-100">
-              <strong>{t('methodology.calNoteText')}</strong>{' '}
-              <code className="rounded bg-white dark:bg-slate-900 px-1 dark:bg-slate-800">train_base={calData.leakage_audit.split_counts?.train_base}</code>,{' '}
-              <code className="rounded bg-white dark:bg-slate-900 px-1 dark:bg-slate-800">cal_fit={calData.leakage_audit.split_counts?.cal_fit}</code>,{' '}
-              <code className="rounded bg-white dark:bg-slate-900 px-1 dark:bg-slate-800">cal_val={calData.leakage_audit.split_counts?.cal_val}</code>{' '}
-              <strong>{calData.best_calibrator_on_validation}</strong>.
+            <p className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-2.5 text-xs text-sky-950">
+              <strong>Zero-Leakage Calibration Split:</strong> <code className="rounded bg-white px-1">train_base={calData.leakage_audit.split_counts?.train_base}</code>,{' '}
+              <code className="rounded bg-white px-1">cal_fit={calData.leakage_audit.split_counts?.cal_fit}</code>,{' '}
+              <code className="rounded bg-white px-1">cal_val={calData.leakage_audit.split_counts?.cal_val}</code> (disjoint fit/eval overlap = 0; selected on <code className="rounded bg-white px-1">cal_val</code>: <strong>{calData.best_calibrator_on_validation}</strong>).
             </p>
           )}
           <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
@@ -283,7 +284,7 @@ export default function Methodology() {
           <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100">Priority 2: Article Length Bias Diagnostics (seed 42)</h2>
           <MetricTable title="Length-Only Diagnostic (never production) vs. Controlled-Truncation Baselines (Random)" rows={Object.values(lengthBias.splits.random_stratified)} />
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            {t('methodology.lengthText')}
+            Scalar article length alone reaches <strong>82.96%</strong> random accuracy (and <strong>58.40%</strong> source-grouped accuracy), proving corpus length separation. Truncation lowers accuracy without resolving publisher bias, so production retains full text while raising short-input warnings below 25 words.
           </p>
         </section>
       )}

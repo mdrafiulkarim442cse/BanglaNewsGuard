@@ -57,6 +57,16 @@ def _npm_exe() -> str:
     return "npm.cmd" if os.name == "nt" else "npm"
 
 
+def _vite_supports_bypass_lock(frontend_dir: Path) -> bool:
+    """Detect whether the installed Vite CLI supports --bypass-lock (Vite 8.4+)."""
+    cmd = (["cmd.exe", "/d", "/s", "/c", "npx.cmd"] if os.name == "nt" else ["npx"]) + ["vite", "--help"]
+    try:
+        res = subprocess.run(cmd, cwd=frontend_dir, capture_output=True, text=True, timeout=15)
+        return "--bypass-lock" in (res.stdout or "")
+    except Exception:
+        return False
+
+
 def wait_up(url, timeout=30):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -94,9 +104,12 @@ def run_mode(mode):
          "--host", "127.0.0.1", "--port", str(BACKEND_PORT)],
         cwd=PROJECT_ROOT, env=env,
         stdout=be_log, stderr=subprocess.STDOUT)
+    vite_flags = ["run", "dev", "--", "--port", str(FRONTEND_PORT), "--host", "127.0.0.1", "--strictPort"]
+    if _vite_supports_bypass_lock(PROJECT_ROOT / "frontend"):
+        vite_flags.append("--bypass-lock")
     frontend = subprocess.Popen(
         (["cmd.exe", "/d", "/s", "/c", "npm.cmd"] if os.name == "nt" else [_npm_exe()])
-        + ["run", "dev", "--", "--port", str(FRONTEND_PORT), "--host", "127.0.0.1", "--strictPort"],
+        + vite_flags,
         cwd=PROJECT_ROOT / "frontend", env=fe_env,
         stdout=fe_log, stderr=subprocess.STDOUT)
     try:

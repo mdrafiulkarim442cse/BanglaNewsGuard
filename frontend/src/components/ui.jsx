@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DISCLAIMER } from '../api/client'
+import { BRANDING } from '../config/branding'
+import { clampBarWidth, formatConfidencePct } from '../utils/formatConfidence'
 
 const ICON_PATHS = {
   shield: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z',
@@ -101,19 +103,6 @@ export function StatCard({ label, value, sub, tone = 'indigo', icon = 'chart' })
   )
 }
 
-function formatProbLabel(value) {
-  if (value == null || Number.isNaN(value)) return '—'
-  const pct = value * 100
-  if (pct >= 99.9) return '99.9%'
-  if (pct <= 0.1) return '0.1%'
-  return `${pct.toFixed(1)}%`
-}
-
-function clampBarWidth(value) {
-  if (value == null || Number.isNaN(value)) return 0
-  return Math.min(99.5, Math.max(0.5, value * 100))
-}
-
 export function ConfidenceBar({ score }) {
   if (score == null) return <p className="text-sm text-slate-500 dark:text-slate-400">Model score not available.</p>
   const ariaPct = Math.min(99, Math.max(1, Math.round(score * 100)))
@@ -122,7 +111,7 @@ export function ConfidenceBar({ score }) {
     <div>
       <div className="flex justify-between text-sm font-semibold">
         <span className="text-slate-700 dark:text-slate-200">Model confidence (capped at 99.9%)</span>
-        <span className="font-display text-indigo-700 dark:text-indigo-300" data-testid="confidence-pct-label">{formatProbLabel(score)}</span>
+        <span className="font-display text-indigo-700 dark:text-indigo-300" data-testid="confidence-pct-label">{formatConfidencePct(score)}</span>
       </div>
       <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700" role="progressbar" aria-valuenow={ariaPct} aria-valuemin="0" aria-valuemax="100" aria-label="Model confidence">
         <div className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500 transition-all duration-700" style={{ width: `${widthPct}%` }}>
@@ -139,7 +128,7 @@ function ProbabilityBar({ label, value, gradient }) {
     <div>
       <div className="flex justify-between text-sm font-semibold">
         <span className="text-slate-700 dark:text-slate-200">{label}</span>
-        <span className="font-display text-slate-900 dark:text-slate-100">{formatProbLabel(value)}</span>
+        <span className="font-display text-slate-900 dark:text-slate-100">{formatConfidencePct(value)}</span>
       </div>
       <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700">
         <div className={`h-full rounded-full bg-gradient-to-r ${gradient} transition-all duration-700`} style={{ width: `${widthPct}%` }} />
@@ -211,9 +200,11 @@ export function ResultCard({ result, modelName }) {
             <span className="block font-semibold">
               এটি একটি স্বয়ংক্রিয় Machine Learning মডেলের পূর্বাভাস। এটি সংবাদটির সত্যতা স্বাধীনভাবে যাচাই করার প্রমাণ নয়। গুরুত্বপূর্ণ তথ্য গ্রহণের আগে নির্ভরযোগ্য উৎস থেকে যাচাই করুন।
             </span>
-            <span className="block text-xs text-amber-800 dark:text-amber-200">
-              {result.disclaimer || DISCLAIMER}{' '}
-              {result.requires_verification !== false && 'Always consult reliable sources before accepting important information as true.'}
+            <span className="block text-xs text-amber-800">
+              {result.disclaimer || DISCLAIMER}
+            </span>
+            <span className="block text-xs text-amber-900/90" data-testid="result-ai-disclaimer">
+              {BRANDING.aiDisclaimer}
             </span>
           </span>
         </p>
@@ -288,7 +279,7 @@ export function RelationCard({ relation, mismatchWarning }) {
           {relation.relation_assessment_bn || relation.display_label}
         </p>
         <p className="mt-1 text-sm font-medium text-white/90">
-          Combined Assessment: {triage} · Paired model: {modelVerdict === 'related' ? 'Related' : 'Unrelated'} ({relation.model_score != null ? `${formatProbLabel(relation.model_score)} confidence` : ''})
+          Combined Assessment: {triage} · Paired model: {modelVerdict === 'related' ? 'Related' : 'Unrelated'} ({relation.model_score != null ? `${formatConfidencePct(relation.model_score)} confidence` : ''})
         </p>
       </div>
       <div className="space-y-4 p-6 sm:p-7">

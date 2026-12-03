@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { formatConfidencePct } from '../utils/formatConfidence'
 
 export default function HistoryTable({ items, onDelete }) {
   return (
@@ -31,7 +32,7 @@ export default function HistoryTable({ items, onDelete }) {
                 </span>
               </td>
               <td className="px-4 py-3 font-medium">
-                {item.model_score != null ? `${Math.round(item.model_score * 100)}%` : '—'}
+                {formatConfidencePct(item.model_score)}
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-right">
                 <Link to={`/result/${item.id}`} className="mr-3 font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300">View</Link>

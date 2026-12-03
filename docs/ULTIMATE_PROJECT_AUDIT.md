@@ -1,6 +1,8 @@
 # BanglaNewsGuard — Ultimate Project & Model Audit
 
-**Audit Date:** 2026-12-02 *(Updated post-optimization 2026-12-03)*  
+> **Historical Optimization Snapshot Notice:** Sections 1–4 below record the **2026-12-02 pre-3-way-calibration (`fake-real-v2`) optimization pass** before the zero-leakage calibration upgrade (`fake-real-v3-sigmoid`) and `v1.0` FYDP finalization. For the current active `v1.0` production artifacts, SHA-256 digests, and test metrics, see [`docs/MODEL_EVALUATION.md`](MODEL_EVALUATION.md), [`docs/results/MODEL_COMPARISON.md`](results/MODEL_COMPARISON.md), and [`docs/FYDP_FINALIZATION_CHANGELOG.md`](FYDP_FINALIZATION_CHANGELOG.md).
+
+**Audit Date:** 2026-12-02 *(Historical snapshot annotated 2026-12-03 for v1.0 traceability)*  
 **Project Title:** *Design and Development of an Explainable Bangla News Analysis System for Fake-News Classification and Headline–Content Mismatch Detection*  
 **Primary Dataset:** `BanglaFakeNews2025` Version 3 (`data/raw/`, DOI: `10.17632/c6hf7g5f3t.3`, CC BY 4.0)  
 **Environment:** Windows 11, Python `3.12.10`, scikit-learn `1.5.2`, CPU-only

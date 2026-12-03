@@ -31,7 +31,7 @@
 
 1. **Application Running & Home Page (`/`):**
    - Show the Bangla-first Home page (`এই বাংলা খবরটি কি সত্য — নাকি ভুয়া-সদৃশ?`).
-   - Point out the live `Model ready: Logistic Regression · version fake-real-v2` status banner and live DB count cards.
+   - Point out the live `Model ready: Logistic Regression (calibrated: sigmoid) · version fake-real-v3-sigmoid` status banner and live DB count cards.
    - Click the top-right **English** button once to demonstrate instant bilingual switching, then switch back to **বাংলা**.
 2. **Navigate to News Analyzer (`/analyze`):**
    - Point out input validation & character counters (`0/500` for Headline, `0/20,000` for Content).
@@ -54,18 +54,18 @@
    - Click `/analyze` and hit **Analyze** with empty fields -> shows accessible inline validation error (no crash).
    - Optional: show FastAPI `/docs` returning `422` on invalid input (`POST /api/analyze` with `{}`).
 8. **Model Information & Limitations (`/methodology` & `/limitations`):**
-   - Open `/methodology` showing live metrics from `/api/model/metrics` (`95.11%` random vs. `29.17%` canonical grouped vs. `69.4%–70.7%` `StratifiedGroupKFold(5)` vs. `87.41%` time-based excl. `ID 1417`, `Platt ECE 0.0104`, `Leave-One-Publisher-Out`, Long-Fake error rates, and `98.62%` Paired Module B / `94.99%` Within-Fake).
+   - Open `/methodology` showing live metrics from `/api/model/metrics` (`95.24%` calibrated / `95.11%` raw random vs. `29.17%` canonical grouped vs. `50.51%` `StratifiedGroupKFold(5)` Pooled OOF vs. `87.41%` raw / `92.40%` LSA / `98.45%` clean-split Platt time-based excl. `ID 1417`, `Platt ECE 0.1065 -> 0.0181`, `Leave-One-Publisher-Out` `50.01%` OOF, Long-Fake error rates, and `98.62%` Paired Module B / `94.99%` Within-Fake).
    - Open `/limitations` (showing §15 classification tags `FIXED` / `MITIGATED` / `DATASET-INTRINSIC` / `NEEDS NEW HUMAN-LABELLED DATA` / `OUTSIDE SCOPE`) and `/references` showing transparent citations & DOI `10.17632/c6hf7g5f3t.3`.
 9. **Analysis History & Dashboard (`/dashboard` & `/history`):**
-   - Open `/dashboard` to see live SQLite statistics & donut chart update immediately.
-   - Open `/history`, delete one single row, or demonstrate **Clear all / সব মুছুন**.
+   - Open `/dashboard` to see live SQLite statistics & donut chart update immediately (consistent `99.9%` display cap across UI cards/tables).
+   - Open `/history` (clicking a saved row reloads full XAI, triage, and uncertainty cleanly from separate SQLite `headline`/`content` + `details_json`), delete one single row, or demonstrate **Clear all / সব মুছুন**.
 
 ---
 
 ## 3. Safe Demonstration Checklist
 
-- [ ] `.venv` exists and contains `uvicorn`, `fastapi`, `scikit-learn`, `joblib`, `pandas`, `openpyxl`.
-- [ ] `ml/artifacts/` contains all `5` verified models (`fake_real_production.joblib`, `fake_real_calibrated.joblib`, `fake_real_content_only.joblib`, `fake_real_svm.joblib`, `headline_consistency.joblib`) + compatibility aliases on disk.
+- [ ] `.venv` exists and contains `uvicorn`, `fastapi`, `scikit-learn==1.5.2`, `scipy==1.17.1`, `joblib`, `pandas`, `openpyxl`.
+- [ ] `ml/artifacts/` contains verified `fake_real_production.joblib` (`fake-real-v3-sigmoid`), `fake_real_calibrated.joblib`, `fake_real_raw_logreg.joblib`, `fake_real_content_only.joblib`, `fake_real_svm.joblib` (`fake_real_svc.joblib`), and `headline_consistency.joblib` (`relation.joblib`) on disk.
 - [ ] Port `8000` (backend) and `5173` (frontend) are free before launch.
 - [ ] Browser zoomed cleanly (100% scale) with `docs/screenshots/` open in an Explorer window as instant fallback.
 

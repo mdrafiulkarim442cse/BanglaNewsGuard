@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
 from .api.routes import router  # noqa: E402
-from .config import Settings  # noqa: E402
+from .config import APP_VERSION, BRANDING, DISPLAY_VERSION, Settings  # noqa: E402
 from .db import init_db, make_engine, make_session_factory  # noqa: E402
 from .services.predictor import Predictor  # noqa: E402
 from .services.sample_loader import DatasetSampleLoader  # noqa: E402
@@ -93,13 +93,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
 
     app = FastAPI(
-        title="BanglaNewsGuard",
-        description="Bangla fake news detection using trained TF-IDF + "
-                    "Logistic Regression models (Fake/Real and headline-content "
-                    "consistency), with word-level explanations and uncertainty "
-                    "warnings. Predictions are automated estimates, not "
-                    "independent fact verification.",
-        version="1.0.0",
+        title=BRANDING["projectName"],
+        description=f"{BRANDING['projectDescription']}. {BRANDING['developerCredit']}. "
+                    "Provides ML-based predictions with word-level explanations and uncertainty warnings "
+                    "— automated predictions do not independently verify factual truth.",
+        version=APP_VERSION,
         lifespan=lifespan,
     )
     app.state.settings = settings
@@ -131,7 +129,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/")
     def root():
         return {
-            "service": "BanglaNewsGuard",
+            "service": BRANDING["projectName"],
+            "description": BRANDING["projectDescription"],
+            "version": DISPLAY_VERSION,
+            "developer": BRANDING["developerName"],
+            "copyright": BRANDING["copyrightNotice"],
             "status": "ok" if predictor.loaded else "degraded",
             "model_loaded": predictor.loaded,
         }

@@ -6,12 +6,42 @@ an API response -- error messages stay generic.
 """
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-# Milestone-2 production artifacts (preferred).
+
+
+def load_branding() -> dict:
+    """Load canonical project branding/version metadata from branding.json."""
+    defaults = {
+        "projectName": "BanglaNewsGuard",
+        "projectDescription": "An Explainable Machine Learning-Based Bangla Fake News Detection System",
+        "developerName": "Md. Rafiul Karim",
+        "developerRole": "Student & Project Developer",
+        "developerCredit": "Designed & Developed by Md. Rafiul Karim",
+        "version": "1.0.0",
+        "displayVersion": "v1.0",
+        "copyrightNotice": "© 2026 Md. Rafiul Karim. All rights reserved.",
+        "projectType": "Final Year Design Project (FYDP)",
+    }
+    try:
+        path = PROJECT_ROOT / "branding.json"
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                defaults.update({k: v for k, v in data.items() if v})
+    except Exception:
+        pass
+    return defaults
+
+
+BRANDING = load_branding()
+APP_VERSION = str(BRANDING.get("version", "1.0.0"))
+DISPLAY_VERSION = str(BRANDING.get("displayVersion", "v1.0"))
+# Milestone-2/3 production artifacts (preferred).
 DEFAULT_PRODUCTION_PATH = PROJECT_ROOT / "ml" / "artifacts" / "fake_real_production.joblib"
 DEFAULT_RELATION_PATH = PROJECT_ROOT / "ml" / "artifacts" / "relation.joblib"
 # Legacy single-model artifact (fallback for Fake/Real only).

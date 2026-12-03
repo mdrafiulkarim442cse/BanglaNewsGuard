@@ -5,10 +5,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { PageHeader } from '../components/ui'
+import { BRANDING, PROJECT_IDENTITY } from '../config/branding'
 import { useLang } from '../i18nContext'
 import { useTheme } from '../themeContext'
 
-export const APP_VERSION = 'v1.0.0'
+// Display version comes from branding.json (version "1.0.0") — never hardcoded.
+export const APP_VERSION = `v${BRANDING.version}`
 
 function RadioOption({ name, value, checked, onChange, label, hint }) {
   return (
@@ -141,8 +143,8 @@ export default function Settings() {
           )}
         </dl>
         <div className="mt-5 border-t border-slate-100 dark:border-slate-800 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <p>{t('footer.credit')}</p>
-          <p className="mt-1">{t('footer.copyright')}</p>
+          <p>{BRANDING.developerCredit}</p>
+          <p className="mt-1">{PROJECT_IDENTITY.copyrightNotice}</p>
         </div>
       </section>
     </div>

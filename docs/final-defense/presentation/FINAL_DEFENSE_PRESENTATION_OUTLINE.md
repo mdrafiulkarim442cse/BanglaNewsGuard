@@ -32,10 +32,10 @@
 | 14 | **Module B — Paired Consistency, Within-Fake & Swap Stress** | Paired `relation-paired-v2` (`98.62%`), Within-Fake (`94.99%` / BalAcc `96.28%`), `Earki.com` `98.3%` bias, `100.0%` non-overwriting warning | 0:45 |
 | 15 | **Explainable AI & 6 Statuses (Modules C & D)** | Embedded `docs/figures/top_tfidf_features.png` + SVM/calibrated XAI + `< 0.55` / `OOV > 0.50` / `<25w` + 6 statuses | 0:50 |
 | 16 | **Actual Experimental Results (Charts & Matrices)** | `model_comparison_splits.png`, `publisher_confounding.png`, `relation_distribution.png` | 1:00 |
-| 17 | **Calibration & Generalization Analysis** | Embedded `calibration_reliability.png` + Platt random ECE `0.0104` + LOGO `2.59%` / `0.38%` collapse | 0:50 |
+| 17 | **Calibration & Generalization Analysis** | Embedded `calibration_reliability.png` + Platt random ECE `0.0181` (vs `0.1065`) + LOGO `2.31%` / `0.19%` collapse | 0:50 |
 | 18 | **Live Web Application Showcase (UI Screenshots)** | Real screenshots: Home (BN), Analyzer, Result with Paired Card, Overlap Score & Status Warnings | 0:50 |
 | 19 | **Full App Pages: Methodology, Limitations, References & History** | Real screenshots: `/methodology`, `/limitations` (§15 statuses), `/references`, `/dashboard` | 0:40 |
-| 20 | **Testing, QA & Security Verification** | Real test summary: 38 pytest + 41 integration + 15 Playwright + lint/build (**94 total**) | 0:45 |
+| 20 | **Testing, QA & Security Verification** | Real test summary: 49 pytest + 7 frontend unit + 45 integration + oxlint/vite build (**101 post-finalization** + 44 v1.0 E2E) | 0:45 |
 | 21 | **Live Demonstration Plan** | Exact live workflow + safe fallback plan | 0:30 |
 | 22 | **Honest §15 Limitations & Ethical Disclaimers** | Strict classification: Fixed/Mitigated vs Dataset-Intrinsic (`29.17%` grouped, Earki `98.3%`), Needs New Data, Outside Scope | 0:50 |
 | 23 | **Conclusion, Future Work & References** | Key takeaways, BanglaBERT/LIME/external test future roadmap, [1]–[7] citations | 0:45 |

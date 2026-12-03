@@ -1,7 +1,9 @@
-# BanglaNewsGuard — Machine Learning Methodology (`docs/ML_METHODOLOGY.md`)
+# BanglaNewsGuard v1.0 — Machine Learning Methodology (`docs/ML_METHODOLOGY.md`)
 
-**Project:** BanglaNewsGuard — *"Design and Development of an Explainable Bangla News Analysis System for Fake-News Classification and Headline–Content Mismatch Detection"*  
-**Dataset:** `BanglaFakeNews2025 v3` (`DOI: 10.17632/c6hf7g5f3t.3`, License: `CC BY 4.0`, untouched in `data/raw/`)  
+**Project:** BanglaNewsGuard **v1.0** — A Machine Learning-Based Bangla Fake News Detection System  
+**Credit & Copyright:** Designed & Developed by Md. Rafiul Karim · © 2026 Md. Rafiul Karim. All rights reserved.  
+**Academic Title:** *"Design and Development of an Explainable Bangla News Analysis System for Fake-News Classification and Headline–Content Mismatch Detection"*  
+**Dataset Attribution:** `BanglaFakeNews2025 v3` (Source: Mendeley Data, `DOI: 10.17632/c6hf7g5f3t.3`, License: `CC BY 4.0`, untouched in `data/raw/`)  
 **Execution Target:** Local CPU-first (`scikit-learn 1.5.2`, Python `3.12.10`, verified on `7.68 GB` RAM Windows 11 laptop without GPU)
 
 ---

@@ -1,5 +1,7 @@
 # BanglaNewsGuard v0.2.0 — Pre-Upgrade Repository Audit (`docs/UPGRADE_AUDIT.md`)
 
+> **Historical Pre-Upgrade Snapshot:** This audit documents the repository state *before* the leak-free 3-way calibration (`fake-real-v3-sigmoid`), nested publisher CV, and `v1.0` FYDP finalization upgrades. For current post-upgrade results and engineering changes, see [`docs/UPGRADE_CHANGELOG.md`](UPGRADE_CHANGELOG.md), [`docs/MODEL_EVALUATION.md`](MODEL_EVALUATION.md), and [`docs/FYDP_FINALIZATION_CHANGELOG.md`](FYDP_FINALIZATION_CHANGELOG.md).
+
 **Audit Date:** 2026-12-03  
 **Git Backup Baseline:** `main` branch commit `chore: baseline v0.2.0 snapshot before reliability upgrade` (`upgrade/thesis-reliability` working branch)  
 **Target Dataset (Immutable):** `BanglaFakeNews2025 v3` (`DOI: 10.17632/c6hf7g5f3t.3`, License: `CC BY 4.0`) at `data/raw/` (`Bangla_Real_News_Dataset.xlsx`, `Bangla_Fake_News_Dataset.xlsx`)  

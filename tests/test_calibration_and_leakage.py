@@ -119,3 +119,38 @@ def test_api_returns_upgraded_calibration_triage_and_summaries(tmp_path):
         assert res["relation"]["relation_assessment"] == "Possibly Unrelated"
         assert res["explanation_summary_bn"] and res["explanation_summary_en"]
         assert res["relation"]["missing_terms"]
+
+
+def test_v1_branding_and_version_consistency(tmp_path):
+    from fastapi.testclient import TestClient
+    from backend.app.config import Settings
+    from backend.app.main import create_app
+
+    branding = json.loads((PROJECT_ROOT / "branding.json").read_text(encoding="utf-8"))
+    root_pkg = json.loads((PROJECT_ROOT / "package.json").read_text(encoding="utf-8"))
+    fe_pkg = json.loads((PROJECT_ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))
+
+    assert branding["displayVersion"] == "v1.0"
+    assert branding["version"] == "1.0.0"
+    assert root_pkg["version"] == "1.0.0"
+    assert fe_pkg["version"] == "1.0.0"
+
+    settings = Settings(
+        production_path=ARTIFACTS / "fake_real_production.joblib",
+        relation_path=ARTIFACTS / "relation.joblib",
+        model_path=tmp_path / "unused.joblib",
+        db_path=tmp_path / "brand_test.db",
+    )
+    app = create_app(settings)
+    assert app.version == "1.0.0"
+    with TestClient(app) as client:
+        r_root = client.get("/")
+        assert r_root.status_code == 200
+        rb = r_root.json()
+        assert rb["version"] == "v1.0"
+        assert rb["developer"] == "Md. Rafiul Karim"
+        assert rb["copyright"] == "© 2026 Md. Rafiul Karim. All rights reserved."
+
+        r_h = client.get("/api/health")
+        assert r_h.status_code == 200
+        assert r_h.json()["app_version"] == "v1.0"

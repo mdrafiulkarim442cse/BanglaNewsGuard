@@ -8,12 +8,11 @@
 ## A. Technical Readiness
 - [x] Primary dataset `BanglaFakeNews2025 v3` verified intact in `data/raw/` (`2,000` Real + `2,000` Fake).
 - [x] Dataset audit complete: `docs/DATASET_AUDIT.md`, `backend/ml/reports/dataset_audit.json`, `backend/ml/reports/dataset_statistics.csv`.
-- [x] Trained artifacts present in `ml/artifacts/` (`5` required models + compatibility aliases): `fake_real_production.joblib`, `fake_real_calibrated.joblib`, `fake_real_content_only.joblib`, `fake_real_svm.joblib` (`fake_real_svc.joblib`), `headline_consistency.joblib` (`relation.joblib`).
-- [x] All `8` evaluation & diagnostic figures generated in `docs/figures/` + tabular CSV & `docs/results/*.md` reports synced.
-- [x] Backend & ML `pytest` passes (**38 passed, 0 failed**, `10.24s`).
-- [x] Cross-platform live integration tests pass (**41 passed, 0 failed**).
-- [x] Frontend `oxlint` (**0 errors, 0 warnings**, `123ms`) and code-split build (`vite build`, `466ms`, `299.57 kB` main bundle, **0 chunk warnings**) pass.
-- [x] Browser UI checks pass (**15/15 passed**, **94 total automated checks**) and live screenshots updated in `docs/screenshots/`.
+- [x] Trained artifacts present in `ml/artifacts/` (`fake-real-v3-sigmoid` live + calibration alias + raw baseline + comparisons + `relation-paired-v2` + aliases): `fake_real_production.joblib`, `fake_real_calibrated.joblib`, `fake_real_raw_logreg.joblib`, `fake_real_content_only.joblib`, `fake_real_svm.joblib` (`fake_real_svc.joblib`), `headline_consistency.joblib` (`relation.joblib`).
+- [x] All `8` evaluation & diagnostic figures generated in `docs/figures/` + tabular CSV & `docs/results/*.md` reports synced (`ml/requirements.txt` pins `scipy==1.17.1`).
+- [x] Backend, API migration & ML `pytest` passes (**49 passed, 0 failed**, `25.41s`).
+- [x] Frontend unit & navigation tests (`node --test`: **7 passed, 0 failed**), `oxlint` (**0 errors, 0 warnings**, `24` files, `55ms`) and code-split build (`vite build`, `459ms`, `308.88 kB` main bundle, **0 chunk warnings**) pass.
+- [x] Cross-platform live integration tests pass (**45 passed, 0 failed**, `14` no-model + `31` real-model via `--bypass-lock`; **101 post-finalization checks passed** alongside `44` passing `v1.0` Playwright UI checks).
 
 ## B. Academic Documents & Presentation
 - [x] Title Phase Report (`BanglaNewsGuard_Title_Phase_Evaluation_Report.docx/.pdf`) & Slides (`BanglaNewsGuard_Title_Phase_Presentation.pptx/.pdf`) ready.

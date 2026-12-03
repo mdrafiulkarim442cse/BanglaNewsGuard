@@ -1,6 +1,7 @@
-# BanglaNewsGuard — Verified Model Evaluation Report (`docs/MODEL_EVALUATION.md`)
+# BanglaNewsGuard v1.0 — Verified Model Evaluation Report (`docs/MODEL_EVALUATION.md`)
 
-**Evaluation Date:** 2026-12-03 (`seed = 42`, `BanglaFakeNews2025 v3`: `3,987` deduplicated rows across `22` canonical domains; `Article ID 1417` excluded from `time_based`)  
+**Project:** BanglaNewsGuard **v1.0** · Designed & Developed by Md. Rafiul Karim · © 2026 Md. Rafiul Karim. All rights reserved.  
+**Evaluation Date:** 2026-12-03 (`seed = 42`, Dataset: `BanglaFakeNews2025 v3`, Mendeley Data, DOI `10.17632/c6hf7g5f3t.3`, CC BY 4.0: `3,987` deduplicated rows across `22` canonical domains; `Article ID 1417` excluded from `time_based`)  
 **Source Reports:** `ml/reports/fake_real_evaluation.json`, `calibration_report.json`, `relation_evaluation.json`, `length_bias_evaluation.json`, `model_selection_report.json`
 
 ---

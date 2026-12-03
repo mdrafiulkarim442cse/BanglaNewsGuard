@@ -32,6 +32,9 @@ Lecturer, Department of Computer Science and Engineering
 Daffodil International University  
 
 **Project Type:** Individual Undergraduate Software Development Project  
+**Application Name & Version:** BanglaNewsGuard **v1.0**  
+**Developer Credit:** Designed & Developed by Md. Rafiul Karim  
+**Copyright:** © 2026 Md. Rafiul Karim. All rights reserved.  
 **Reporting Period:** Fall 2026  
 **Title Phase Submission Date:** 08-12-2026  
 **Final Report Date:** December 2026  
@@ -74,7 +77,7 @@ Misinformation in Bangla online news portals and social media propagates through
 
 This project designs, develops, and rigorously evaluates **Bangla NewsGuard**, an explainable full-stack web application built on a monolithic React 19 + Vite + Tailwind CSS v4 frontend, a FastAPI + Pydantic + SQLite backend, and scikit-learn TF-IDF + linear classification pipelines calibrated for standard CPU hardware (Intel Core i5, 8 GB RAM, Windows 11). Using strictly the two original Bangla files from the verified **BanglaFakeNews2025 Version 3** dataset (`N = 4,000`: 2,000 Real, 2,000 Fake; DOI: `10.17632/c6hf7g5f3t.3`), a comprehensive audit verified file integrity (SHA-256), removed 13 normalized duplicate rows prior to splitting (`N = 3,987`), excluded metadata fields (`Domain`, `Source`, `F-Type`, `Relation`, `Article ID`) from predictive features, and fixed a scikit-learn tokenization bug that fragmented Bangla vowel signs and conjuncts (`token_pattern=r"(?u)[\w\u0980-\u09FF]+"`, improving random-split accuracy from 93.36% to 94.74%).
 
-Module A (Fake/Real classification) compares Content-Only Logistic Regression (`94.99%` accuracy / `94.98%` Macro-F1), baseline Headline+Content Logistic Regression (`94.74%` / `94.73%`), validation-tuned Production Logistic Regression (`fake-real-v2`, `C=3.0` chosen strictly on inner validation: `95.11%` / `95.11%`, `96.49%` on near-duplicate-grouped `n=797`), **Platt Sigmoid (`95.49%` random, ECE reduced `0.0953 -> 0.0104`, Brier `0.0336`)** & **Isotonic Calibration (`fake_real_calibrated.joblib`, validation ECE `0.0000`, Brier `0.0176`)**, Word+Character TF-IDF (`95.86%`), and Linear SVM (`fake_real_svm.joblib`: `95.61%` random / `90.68%` time-based excluding anomalous `Article ID 1417`, `n = 2,447`, vs `87.41%` Prod `C=3.0`). Crucially, canonical publisher auditing (`22` canonical domains from `26` aliases, `Cramér's V = 0.9862`), source-grouped evaluation (`29.17%` / `22.92%` Macro-F1, `n = 2,036`), `StratifiedGroupKFold(5)` (`69.41%–70.69%` acc across `5/5` mixed folds), `GroupKFold(5)` (`76.33%–78.07%`), and `Leave-One-Publisher-Out` (`94.85%–98.72%` mainstream vs `2.59%` `Facebook Page` & `0.38%` `Earki.com`) prove unseen-publisher limits stem from dataset partitioning. Length diagnostics expose `35.86%` (`142/396`) Long-Fake False-Real temporal errors on Prod v2 (`21.72%` SVM; `72.98%` truncated `100w`), so full text is retained alongside `<25`-word caution (`Short input`). Module B (`headline_consistency.joblib`, `relation-paired-v2`: separate H-TFIDF + C-TFIDF + `6` Bangla-stemmed & lexical similarity features) achieves `98.62%` accuracy / `97.04%` Macro-F1 randomly (`95.71%` temporally) and **`94.99%` / `96.28%` Balanced Acc strictly inside Fake articles (`Within-Fake`, `n=399`)**, emitting non-overwriting mismatch warnings (`0.42` val cutoff; `100.0%` flagged on isolated synthetic swaps at `2.0%` false alarm) and `6` explicit `prediction_status` indicators (`conf < 0.55`, `OOV > 0.50`, `< 25w`). Automated QA confirms `38/38` pytest checks, `41/41` integration tests, `0`-warning lint/build (`466ms`, `299.57 kB`), and `15/15` Playwright checks (`94/94` total passed).
+Module A (Fake/Real classification) compares Content-Only Logistic Regression (`94.99%` accuracy / `94.98%` Macro-F1), baseline Headline+Content Logistic Regression (`94.74%` / `94.73%`), raw tuned Logistic Regression (`fake_real_raw_logreg.joblib` / historical `fake-real-raw-v2`, `C=3.0` chosen strictly on inner validation: `95.11%` / `95.11%`, `96.49%` on near-duplicate-grouped `n=797`, `87.41%` temporal), **Production Platt Sigmoid (`fake-real-v3-sigmoid`, disjoint 3-way partition `train_base=1,913 / cal_fit=638 / cal_val=638`, zero overlap: `95.24%` random Acc, `ECE` reduced `0.1065 -> 0.0181`, Brier `0.0525 -> 0.0364`, LogLoss `0.2094 -> 0.1276`; Time `98.45%`, `ECE 0.0161`)** & Isotonic calibration benchmark (`94.99%` random, `ECE 0.0146`), Word+Character TF-IDF (`95.86%`), CPU dense semantic LSA (`logreg_word_char_lsa`, `TruncatedSVD(64)`: `95.24%` random / **`92.40%`** temporal, reducing temporal Long-Fake misses to **`14.14%`**), and Linear SVM (`fake_real_svm.joblib`: `95.61%` random / `90.68%` time-based excluding anomalous `Article ID 1417`, `n = 2,447`, `21.72%` Long-Fake miss). Crucially, canonical publisher auditing (`22` canonical domains from `26` aliases, `Cramér's V = 0.9862`), source-grouped evaluation (`29.17%` / `22.92%` Macro-F1, `n = 2,036`), nested `StratifiedGroupKFold(5)` (`70.18%` mixed-fold mean vs **`50.51%` Pooled OOF**, `35.85%` Macro-F1 across `3,987` rows), nested `GroupKFold(5)` (`78.06%` mixed-fold mean vs `50.24%` Pooled OOF), and `22`-domain `Leave-One-Publisher-Out` (`50.01%` Pooled OOF; `93.41%–98.63%` mainstream portals vs **`2.31%`** `Facebook Page` & **`0.19%`** `Earki.com`) prove unseen-publisher limits stem from dataset partitioning. Full text is retained alongside `<25`-word caution (`Short input`, avoiding `72.98%` truncated `100w` error). Module B (`headline_consistency.joblib`, `relation-paired-v2`: separate H-TFIDF + C-TFIDF + `6` Bangla-stemmed & lexical similarity features) achieves `98.62%` accuracy / `97.04%` Macro-F1 randomly (`95.71%` temporally; `98.75%` / `97.70%` BalAcc with CPU LSA) and **`94.99%` / `96.28%` Balanced Acc strictly inside Fake (`Within-Fake`, `n=399`) vs `2.23%` `within_fake_domain_grouped`**, emitting non-overwriting 3-way triage & mismatch warnings (`0.42` val cutoff; `96.5%` flagged on `200`-pair swapped Real at `2.0%` false alarm; `100.0%` on `50`-pair stress suite) alongside `6` explicit `prediction_status` indicators (`conf < 0.55`, `OOV > 0.50`, `< 25w`). Post-finalization automated QA confirms **`49/49` pytest checks, `7/7` frontend unit/navigation tests, `45/45` live integration tests (`--bypass-lock`), `0`-warning `oxlint` (`24` files) & `vite build` (`308.88 kB` main bundle)** (`101/101` post-finalization checks passed, alongside `44` pre-finalization Playwright UI checks).
 
 ---
 
@@ -195,8 +198,8 @@ To design, implement, evaluate, and validate **Bangla NewsGuard**—a local-firs
 
 ### 1.7 Expected Contributions
 1. A verified, reproducible audit of `BanglaFakeNews2025 v3` (`DATASET_AUDIT.md`, `dataset_audit.json`, `dataset_statistics.csv`).
-2. Quantitative isolation of headline/length effects (Content-Only, Length-Only diagnostic, controlled truncation vs. Headline+Content) and canonical unseen-publisher collapse (`95.11%` random vs. `29.17%` canonical grouped; `2.59%` LOGO Facebook Page, `0.38%` LOGO Earki.com).
-3. Paired Headline–Content Consistency classifier (`relation-paired-v2`: separate TF-IDFs + `6` Bangla-stemmed pairwise similarity features, `94.99%` / `96.28%` Balanced Acc inside `Fake`) with non-overwriting mismatch warnings (`0.42` val cutoff) and isolated swapped-headline stress testing (`100.0%` flagged).
+2. Quantitative isolation of headline/length effects (Content-Only, Length-Only diagnostic, controlled truncation vs. Headline+Content + CPU semantic LSA) and canonical unseen-publisher collapse (`95.24%` calibrated / `95.11%` raw random vs. `29.17%` canonical grouped, `50.51%` `SGKF(5)` Pooled OOF; `2.31%` LOGO `Facebook Page`, `0.19%` LOGO `Earki.com`).
+3. Paired Headline–Content Consistency classifier (`relation-paired-v2`: separate TF-IDFs + `6` Bangla-stemmed pairwise similarity features, `94.99%` / `96.28%` Balanced Acc inside `Fake`) with non-overwriting 3-way triage & mismatch warnings (`0.42` val cutoff) and isolated swapped-Real benchmarks (`96.5%` on 200 pairs; `100.0%` on 50-pair stress suite).
 4. Deterministic Bangla-safe linear explainability paired with calibrated OOV/confidence warnings in a tested local web system.
 
 ### 1.8 Report Organization
@@ -225,7 +228,7 @@ Ribeiro, Singh, and Guestrin (2016) introduced **LIME** at ACM KDD 2016 (`10.114
 | **Models** | Linguistic + ML baselines | Fine-tuned BERT / QLoRA LLM | Knowledge-driven | Multi-layer LSTM Ensemble | TF-IDF + LogReg (Linear SVM comp.) |
 | **Headline–Content Check** | No | No | Manipulation focus | No | **Yes (Module B: Related/Unrelated)** |
 | **Explainability** | No | No | No | No | **Yes (Exact linear contributions)** |
-| **Uncertainty Alerts** | No | No | No | No | **Yes (Confidence < 60%, OOV > 50%)** |
+| **Uncertainty Alerts** | No | No | No | No | **Yes (Confidence < 55%, OOV > 50%, <25w)** |
 | **Grouped / Publisher Audit** | Not emphasized | Independent test set | Not dual-module UI | Not reported | **Yes (Random, Source-Grouped, Time)** |
 | **Deliverable & Compute** | Paper / GPU-free baseline | Paper / GPU-scale | Paper | Paper / Deep compute | **Full-stack local web app (CPU 8 GB)** |
 
@@ -356,17 +359,18 @@ sequenceDiagram
 erDiagram
     ANALYSES {
         INTEGER id PK "AUTOINCREMENT"
-        VARCHAR headline "max 500, nullable"
-        TEXT content "NOT NULL"
+        VARCHAR headline "max 500, nullable (stored separately)"
+        TEXT content "NOT NULL (article body only, no headline concat)"
         VARCHAR prediction "fake_like | real_like"
         VARCHAR display_label "সম্ভাব্য ভুয়া | সম্ভাব্য সত্য"
         FLOAT model_score "max class probability"
         FLOAT prob_real "nullable"
         FLOAT prob_fake "nullable"
-        VARCHAR model_version "e.g. fake-real-v2"
+        VARCHAR model_version "e.g. fake-real-v3-sigmoid"
         VARCHAR relation_prediction "related | unrelated, nullable"
         VARCHAR relation_display_label "সম্পর্কিত | অসম্পর্কিত"
         FLOAT relation_score "nullable"
+        TEXT details_json "nullable additive JSON (XAI, uncertainty, triage)"
         DATETIME created_at "UTC timestamp"
     }
 ```
@@ -423,22 +427,23 @@ Running `python -m ml.audit_dataset` produces `docs/DATASET_AUDIT.md`, `backend/
 During Milestone 2, a real defect was uncovered: scikit-learn's default `token_pattern=(?u)\b\w\w+\b` split Bangla words at vowel signs and hasanta (`উপজেলা` → `উপজ`). Setting `token_pattern=r"(?u)[\w\u0980-\u09FF]+"` in `TfidfVectorizer(ngram_range=(1, 2), max_features=20000, min_df=2, sublinear_tf=True)` preserved whole Bangla words and improved accuracy from 93.36% to 94.74%. Metadata (`Domain`, `Source`, `F-Type`, `Relation`, `Article ID`) never enters the vectorizer.
 
 ### 5.4 Model Selection, Training, and Evaluation Strategy
-All experiments use fixed `SEED = 42` on deduplicated rows (`N = 3,987`) across `22` canonicalized `Domain` groups (`Cramér's V = 0.9862`). Hyperparameters (`C`), probability calibrators (`Platt` / `Isotonic`), uncertainty thresholds (`conf = 0.55`, `OOV = 0.50`, `short = 25w`), and overlap cutoff (`0.42`) are selected strictly on internal validation without peeking at holdout test folds. Evaluation covers:
+All experiments use fixed `SEED = 42` on deduplicated rows (`N = 3,987`) across `22` canonicalized `Domain` groups (`Cramér's V = 0.9862`). Hyperparameters (`C` via group-aware nested inner folds), probability calibrators (**Platt Sigmoid** vs Isotonic on strict disjoint 3-way split `train_base=1,913 / cal_fit=638 / cal_val=638`, zero overlap), uncertainty thresholds (`conf = 0.55`, `OOV = 0.50`, `short = 25w`), and overlap cutoff (`0.42`) are selected strictly on internal validation without peeking at holdout test folds. Pinned `scipy==1.17.1` alongside `scikit-learn==1.5.2` in `ml/requirements.txt` ensures reproducible environment builds. Evaluation covers:
 1. **Random Stratified Holdout (80/20, `n_test = 798`) & Near-Duplicate Grouped (`n_test = 797`)**
-2. **Canonical Source-Grouped Holdout (`GroupShuffleSplit` on canonical `Domain_norm`, `n_test = 2,036`)**, **`StratifiedGroupKFold(5)` (`5/5` mixed folds)**, **`5`-fold `GroupKFold`**, and **`Leave-One-Publisher-Out` (LOGO across `9` major domains `>= 50` rows)**
+2. **Canonical Source-Grouped Holdout (`GroupShuffleSplit` on canonical `Domain_norm`, `n_test = 2,036`)**, **Nested `StratifiedGroupKFold(5)` (`3,987` Pooled OOF)**, **Nested `5`-fold `GroupKFold` (`3,987` Pooled OOF)**, and **`22`-domain Nested `Leave-One-Publisher-Out` (`9` major domains `>= 50` rows + `13` minor)**
 3. **Time-Based Holdout excluding anomalous `Article ID 1417` (`train <= 2023-12-31`, `test >= 2024-01-01`, `n_test = 2,447`; impact vs `2,448` verified negligible: `87.41%` vs `87.42%`)**
 
 | Artifact (`ml/artifacts/`) | Algorithm & Validation-Selected Config | Input Scope | Role |
 |---|---|---|---|
-| `fake_real_production.joblib` (`fake-real-v2`) | Word TF-IDF (`1–2g, 20k`) + `LogisticRegression(C=3.0)` | Headline + Content | Production Module A |
+| `fake_real_production.joblib` (`fake-real-v3-sigmoid`) | Word TF-IDF (`1–2g, 20k`) + `CalibratedClassifierCV(sigmoid, cv=5)` over `LogReg(C=3.0)` | Headline + Content | **Production Module A** (`SHA 93f254719cd8a32c...`) |
+| `fake_real_calibrated.joblib` *(calibration alias)* | Identical promoted Platt Sigmoid calibrator (`fake-real-calibrated-v1`) | Headline + Content | Calibration Alias (`cal_val LogLoss 0.1020`, `rand ECE 0.0181`) |
+| `fake_real_raw_logreg.joblib` *(historical `fake-real-v2` / `fake-real-raw-v2`)* | Word TF-IDF (`1–2g, 20k`) + raw `LogisticRegression(C=3.0)` | Headline + Content | Uncalibrated Reference Baseline (`SHA 1f8d7fb1961676d4...`) |
 | `fake_real_content_only.joblib` | Word TF-IDF (`1–2g, 20k`) + `LogisticRegression(C=1.0)` | Content Only | Headline/Length Comparison |
 | `fake_real_svm.joblib` *(alias `fake_real_svc.joblib`)* | Word TF-IDF (`1–2g, 20k`) + `LinearSVC(C=2.0)` | Headline + Content | Margin Model Comparison (`fake-real-svm-v2`) |
-| `fake_real_calibrated.joblib` (`fake-real-calibrated-v1`) | `CalibratedClassifierCV(Isotonic, cv=5)` over `fake_real_production` | Headline + Content | Probability Calibration (`ECE = 0.0000` val) |
-| `headline_consistency.joblib` *(alias `relation.joblib`, `relation-paired-v2`)* | Paired H-TFIDF (`8k`) + C-TFIDF (`16k`) + `6` Bangla-Stemmed & Lexical Sim + `LogReg(C=2.0, balanced)` | Explicit Relation Pairs | Production Module B |
+| `headline_consistency.joblib` *(alias `relation.joblib`, `relation-paired-v2`)* | Paired H-TFIDF (`8k`) + C-TFIDF (`16k`) + `6` Bangla-Stemmed & Lexical Sim + `LogReg(C=2.0, balanced)` | Explicit Relation Pairs | **Production Module B** (`SHA b8859c4f25e5d661...`) |
 
 ### 5.5 Explainability and Uncertainty Methodology
-- **Module C (`ml/explain.py`):** Computes exact `tfidf(token) × signed_coef(token)` across Logistic Regression, `LinearSVC` margins (`svm_linear_hyperplane_contribution`), and `CalibratedClassifierCV` averaged fold estimators, returning top 10 influential signals without altering verdicts.
-- **Module D (`ml/explain.py`):** Validation-calibrated uncertainty alerts trigger `uncertain = True` behind `6` explicit statuses (`Normal prediction`, `Low confidence`, `Unusual input`, `Short input`, `High unseen vocabulary`, `Model unavailable`) when `max_probability < 0.55`, distinct-unigram `oov_rate > 0.50`, `bangla_char_ratio < 0.35`, or `< 25` words / `< 20` chars (`validation in-dist OOV mean = 0.1338, p95 = 0.2433, p99 = 0.3056, max = 0.3902` vs English `>= 0.80`).
+- **Module C (`ml/explain.py`):** Computes exact `tfidf(token) × signed_coef(token)` across Logistic Regression, `LinearSVC` margins (`svm_linear_hyperplane_contribution`), and `CalibratedClassifierCV` averaged fold estimators (`_unwrap_linear_estimator`), returning top 10 influential signals + plain-language `explanation_summary_en`/`bn` without altering verdicts.
+- **Module D (`ml/explain.py`):** Validation-calibrated uncertainty alerts trigger `uncertain = True` behind `6` explicit statuses (`Normal prediction`, `Low confidence`, `Unusual input`, `Short input`, `High unseen vocabulary`, `Model unavailable`) when `max_probability < 0.55`, distinct-unigram `oov_rate > 0.50`, `bangla_char_ratio < 0.35`, or `< 25` words / `< 20` chars (`cal_val in-dist OOV mean = 0.1365, p95 = 0.2407, p99 = 0.3057, max = 0.6078` vs English `>= 0.80`).
 
 ---
 
@@ -476,45 +481,46 @@ All metrics below were reproduced directly by running `.\.venv\Scripts\python.ex
 
 | Split (`n_test`) | Model | Accuracy | Bal. Acc | Macro-F1 | Fake F1 (`0`) | Real F1 (`1`) | Brier |
 |---|---|---|---|---|---|---|---|
-| **Random Stratified (798)** | `logreg_reg_tuned` *(Prod v2 C=3.0)* | **95.11%** | 95.11% | **95.11%** | 94.99% | 95.23% | **0.0436** |
+| **Random Stratified (798)** | **`Platt Sigmoid` (`fake-real-v3-sigmoid`, Disjoint)** | **95.24%** | 95.24% | **95.24%** | — | — | **0.0364** *(ECE 0.0181)* |
+| **Random Stratified (798)** | `Isotonic` *(Disjoint 3-way study)* | 94.99% | 94.99% | 94.99% | — | — | 0.0368 *(ECE 0.0146)* |
+| **Random Stratified (798)** | `raw_logreg` *(Disjoint base `1,913`)* | 94.61% | 94.61% | 94.61% | — | — | 0.0525 *(ECE 0.1065)* |
+| **Random Stratified (798)** | `logreg_reg_tuned` *(`fake-real-raw-v2` `C=3.0`)* | 95.11% | 95.11% | 95.11% | 94.99% | 95.23% | 0.0436 *(ECE 0.0846)* |
 | **Random Stratified (798)** | `logreg_word_char` (`C=1.0`) | **95.86%** | 95.86% | **95.86%** | 95.82% | 95.91% | 0.0442 |
+| **Random Stratified (798)** | `logreg_word_char_lsa` *(+TruncatedSVD 64)* | 95.24% | 95.24% | 95.24% | — | — | 0.0362 *(ECE 0.0217)* |
 | **Random Stratified (798)** | `svc_headline_content` (`C=0.5`) | 95.61% | 95.61% | 95.61% | 95.52% | 95.71% | — |
-| **Random Stratified (798)** | `logreg_headline_content` (`C=1.0`) | 94.74% | 94.74% | 94.73% | 94.59% | 94.88% | 0.0604 |
-| **Random Stratified (798)** | `logreg_content_only` | 94.99% | 94.99% | 94.98% | 94.85% | 95.12% | 0.0597 |
-| **Random Stratified (798)** | `Platt Sigmoid` (`CalibratedClassifierCV`) | **95.49%** | 95.49% | **95.49%** | 95.45% | 95.52% | **0.0336** *(ECE 0.0104)* |
-| **Random Stratified (798)** | `Isotonic` (`fake_real_calibrated`) | 94.74% | 94.74% | 94.73% | 94.62% | 94.85% | 0.0382 *(val ECE 0.0000)* |
-| **Near-Dup Grouped (797)** | `logreg_reg_tuned` *(Prod v2 C=3.0)* | **96.49%** | — | **96.49%** | — | — | — |
-| **Time-Based excl. 1417 (2,447)** | `logreg_reg_tuned` *(Prod v2 C=3.0)* | **87.41%** | — | **87.40%** | — | — | *(87.42% w/ 1417)* |
-| **Time-Based excl. 1417 (2,447)** | `logreg_word_char` (`C=1.0`) | 89.50% | — | 89.50% | — | — | — |
-| **Time-Based excl. 1417 (2,447)** | `svc_headline_content` (`C=2.0`) | **90.68%** | — | **90.68%** | — | — | `LongFake 21.72%` |
-| **Time-Based excl. 1417 (2,447)** | `logreg_headline_content` (`C=1.0`) | 83.16% | — | — | — | — | — |
-| **Canonical Grouped (2,036)** | `logreg_reg_tuned` *(Prod v2 C=3.0)* | **29.17%** | **49.57%** | **22.92%** | 0.96% | 44.88% | 0.5274 |
-| **StratifiedGroupKFold (5 folds)** | `logreg_word` / `word_char` / `SVC` | **69.41% / 70.55% / 70.69%** | — | **43.23% / 45.10% / 44.02%** | — | — | `5/5 mixed` |
-| **Canonical Grouped (2,036)** | `logreg_word_char` (`C=1.0`) | 29.52% | 49.86% | 23.41% | 1.78% | 45.04% | 0.5001 |
-| **Canonical Grouped (2,036)** | `svc_headline_content` (`C=1.0`) | 29.76% | 50.04% | 23.79% | 2.46% | 45.13% | — |
+| **Random Stratified (798)** | `logreg_headline_content` (`C=1.0`) / `content_only` | 94.74% / 94.99% | 94.74% / 94.99% | 94.73% / 94.98% | 94.59% / 94.85% | 94.88% / 95.12% | 0.0604 / 0.0597 |
+| **Near-Dup Grouped (797)** | `logreg_reg_tuned` / `word_char` | 96.49% / **96.99%** | 96.47% / **96.98%** | — | — | — | `0.0413 / 0.0324` |
+| **Time-Based excl. 1417 (2,447)** | **`Platt Sigmoid` (`fake-real-v3-sigmoid`, Clean)** | **98.45%** | 98.43% | **98.43%** | — | — | **0.0133** *(ECE 0.0161)* |
+| **Time-Based excl. 1417 (2,447)** | `logreg_reg_tuned` *(`C=3.0` raw ref.)* | 87.41% | 88.24% | 87.41% | — | — | 0.0932 *(87.42% w/ 1417)* |
+| **Time-Based excl. 1417 (2,447)** | `word_char` / `svc` / `word_char_lsa` | 89.50% / 90.68% / **92.40%** | — | 89.50% / 90.68% / **92.39%** | — | — | `LSA LongFake 14.14%` |
+| **Canonical Grouped (2,036)** | `logreg_reg_tuned` (`C=3.0` raw ref.) | **29.17%** | **49.57%** | **22.92%** | 0.96% | 44.88% | 0.5274 |
+| **Nested `StratifiedGroupKFold(5)`** | `word_balanced` / `word_char` (`3,987` OOF) | **50.51% / 51.39% OOF** *(70.18% / 70.46% fold mean)* | 50.53% / 51.40% | **35.85% / 38.18% OOF** | — | — | `5/5 mixed` |
+| **Canonical Grouped (2,036)** | `logreg_word_char` / `svc` / `word_char_lsa` | 29.52% / 30.21% / **30.70%** | 49.86% / 50.30% / 50.85% | 23.41% / 24.52% / **25.31%** | — | — | 0.5001 / — / 0.5712 |
 
-In **`5`-fold `GroupKFold`**, mixed-class folds average `76.33%–78.07%` accuracy (`46.96%–48.94%` Macro-F1). Across all **`9` major canonical domains (`>= 50` articles)** in `Leave-One-Publisher-Out` (LOGO), mainstream outlets generalize well among peers (`Bangladesh Pratidin` `98.72%`, `Samakal` `98.63%`, `Prothom Alo` `97.50%`, `Independent News` `97.37%`, `Ittefaq` `95.33%`, `News 24` `95.05%`, `Jamuna TV` `94.85%`), whereas withholding pure-Fake `Facebook Page` (`1,426` -> `1,389` predicted Real) drops to **2.59%** and `Earki.com` (`527` -> `525` predicted Real) drops to **0.38%** (`Cramér's V = 0.9862`).
+In **nested `5`-fold `GroupKFold`**, the `4` mixed-class folds average `78.06%` accuracy (`62.94%` across all `5` folds), yet Pooled OOF collapses to **`50.24%`** (`35.52%` Macro-F1). Across **full `22`-domain nested `Leave-One-Publisher-Out`** (`LOGO`), overall Pooled OOF is **`50.01%`** (`35.00%` Macro-F1; **`49.70%`** across the `9` major domains `>= 50` articles): peer mainstream portals generalize well among themselves (`Bangladesh Pratidin` `98.08%`, `Samakal` `98.63%`, `Prothom Alo` `97.50%`, `Independent News` `96.93%`, `Ittefaq` `95.33%`, `News 24` `93.41%`, `Jamuna TV` `95.59%`), whereas withholding pure-Fake `Facebook Page` (`1,426` Fake -> `33` TN, `1,393` FP) drops to **`2.31%`** and withholding `Earki.com` (`527` Fake -> `1` TN, `526` FP) drops to **`0.19%`** (`Cramér's V = 0.9862`).
 
 ![Priority 1 Canonical Publisher Confounding & LOGO Evaluation](../figures/publisher_confounding.png)
 
 ### 7.2 Priority 2: Article Length Bias & Controlled Truncation Diagnostics
 
-Long-Fake False-Real error rates reach **`13.83%` (`13/94`) random / `35.86%` (`142/396`) time** on `Prod v2` (reduced to **`10.64%` / `21.72%`** with `LinearSVC`), while fixed `first_100w` truncation degrades temporal accuracy to `77.81%` and spikes Long-Fake False-Real errors to **`72.98%` (`289/396`)**. Production therefore retains full text and warns on short `<25`-word inputs (`Short input`). Publisher-stratified holdout (`n=798`) remains strong across `Facebook Page` (`93.67%`), `Earki.com >=150w` (`93.68%`), `Mainstream <100w` (`95.00%`), and `Mainstream >=100w` (`96.61%`).
+Long-Fake False-Real error rates reach **`13.83%` (`13/94`) random / `35.86%` (`142/396`) time** on tuned Word LogReg (`21.72%` with `LinearSVC`, cut further to **`14.14%` (`56/396`)** by `logreg_word_char_lsa`), while fixed `first_100w` truncation degrades temporal accuracy to `77.81%` and spikes Long-Fake False-Real errors to **`72.98%` (`289/396`)**. Production therefore retains full text and warns on short `<25`-word inputs (`Short input`). Publisher-stratified holdout (`n=798`) remains strong across `Facebook Page` (`93.67%`), `Earki.com >=150w` (`93.68%`), `Mainstream <100w` (`95.00%`), and `Mainstream >=100w` (`96.61%`).
 
 ![Priority 2 Article Length Diagnostics](../figures/length_diagnostics.png)
 
 ### 7.3 Module B — Paired Headline–Content Consistency & Isolated Stress Suite
 
-| Split (`n_test`) | Model | Accuracy | Bal. Acc | Macro-F1 | Unrelated F1 (`0`) | Related F1 (`1`) | Brier |
+| Split (`n_test`) | Model | Accuracy | Bal. Acc | Macro-F1 | Unrelated F1 / Rec (`0`) | Related F1 / Rec (`1`) | Brier |
 |---|---|---|---|---|---|---|---|
-| **Random Stratified (798)** | Paired `relation-paired-v2` *(Prod C=2.0)* | **98.62%** | **97.23%** | **97.04%** | `UnrelRec 95.33%` | `RelRec 99.13%` | **0.0269** |
+| **Random Stratified (798)** | Paired `relation-paired-v2` *(Prod C=1.0/2.0)* | **98.62%** | **97.23%** | **97.04%** | `UnrelRec 95.33%` | `RelRec 99.13%` | **0.0269** |
+| **Random Stratified (798)** | Paired `logreg_relation_lsa_paired` (+SVD 48) | **98.75%** | **97.70%** | **97.32%** | — | — | **0.0216** |
 | **Random Stratified (798)** | Paired `svc_relation_paired` / `sgd` | 99.00% | 97.45% | 97.82% | — | — | — |
 | **Random Stratified (798)** | Flat Concat Baseline | 98.12% | 97.33% | 96.06% | — | — | — |
-| **Time-Based excl. 1417 (2,447)** | Paired `relation-paired-v2` *(Prod)* | **95.71%** | **89.03%** | **91.42%** | — | — | — |
+| **Time-Based excl. 1417 (2,447)** | Paired `relation-paired-v2` *(Prod)* | **95.71%** | **89.03%** | **91.42%** | — | — | `0.0492` |
 | **Time-Based excl. 1417 (2,447)** | Flat Concat Baseline | 96.98% | 92.41% | 94.08% | — | — | — |
 | **Within-Fake (`Label=0`, 399)** | **Paired `relation-paired-v2`** | **94.99%** | **96.28%** | **93.92%** | **`UnrelRec 99.07%`** | **`RelRec 93.49%`** | **0.0363** |
+| **Within-Fake Domain-Grp (`1,435`)** | **Disjoint Fake Domains** | **2.23%** | **34.31%** | **2.20%** | `6` test Unrel | `1,429` Rel | **0.7870** |
 
-*(Note: `Earki.com` supplies `527 / 536` (`98.3%`) of all `Unrelated` records; `Within-Fake` evaluation (`Label=0`) proves `96.28%` Balanced Acc without Fake/Real leakage. Validation threshold sweep (`n=305`) selects `overlap_threshold = 0.42` (`99.02%` swapped recall, `1.64%` FA). On the cleanly isolated **Synthetic Swapped-Headline Stress Suite** (`n = 50` Real pairs), paired `relation-paired-v2` keeps `100.0%` of matched Real pairs `Related` (`2.0%` false overlap warn), catches `6.0%` swaps via supervised probability alone, while separate **non-overwriting** `possible_mismatch_warning` flags `100.0%` cleanly.)*
+*(Note: `Earki.com` supplies `527 / 536` (`98.32%`) of all `Unrelated` records; `Within-Fake` random evaluation (`Label=0`) achieves `96.28%` Balanced Acc, while `within_fake_domain_grouped` (`n=1,435`) collapses to **`2.23%`** because Fake outlets split cleanly between `Facebook Page` and `Earki.com`. Validation threshold sweep (`n=305`) selects `overlap_threshold = 0.42`. On the isolated **`200`-pair Swapped-Real Mismatch Benchmark**, `relation.joblib` catches `1.5%` alone (`11.5%` with LSA paired) vs. **`96.5%`** caught cleanly by non-overwriting 3-way hybrid triage at `2.0%` false alarm; on the `50`-pair **Synthetic Swapped-Headline Stress Suite**, `relation-paired-v2` keeps `100.0%` of matched Real pairs `Related` (`2.0%` false overlap warn), catches `6.0%` alone, and flags `100.0%` via non-overwriting `possible_mismatch_warning`.)*
 
 ![Relation Confounding & Stress Suite](../figures/relation_distribution.png)
 
@@ -529,37 +535,38 @@ Long-Fake False-Real error rates reach **`13.83%` (`13/94`) random / `35.86%` (`
 ![Top Learned TF-IDF Feature Coefficients](../figures/top_tfidf_features.png)
 
 ### 7.5 Discussion of Key Findings
-1. **Validation Tuning & Calibration Without Test Leakage:** Selecting `C=3.0` (`fake-real-v2`) strictly on internal validation and calibrating via `CalibratedClassifierCV` reduces random ECE from `0.0953` to **`0.0104`** (Platt Sigmoid, Brier `0.0336`) and validation ECE to **`0.0000`** (Isotonic `fake_real_calibrated.joblib`, Brier `0.0176`).
-2. **Unseen-Publisher Collapse, StratifiedGroupKFold & LOGO:** Canonicalizing 26 domain aliases to 22 (`Cramér's V = 0.9862`) and running `StratifiedGroupKFold(5)` (`69.41%–70.69%`) + `LOGO` prove why unseen-publisher evaluation fails: mainstream portals agree closely (`94.85%–98.72%`), while `Facebook Page` (`1,426` Fake) and `Earki.com` (`527` Fake) are completely disjoint class silos (`2.59%` and `0.38%` when withheld).
-3. **Why Calibrated Logistic Regression Remains Production:** Although `LinearSVC` (`fake_real_svm.joblib`) achieved higher temporal accuracy (`90.68%`) and lower Long-Fake error (`21.72%`), Logistic Regression provides calibrated probabilities powering validation-selected abstention (`conf < 0.55` at `98.09%` coverage) alongside exact token + pairwise coefficients.
+1. **Zero-Leakage 3-Way Calibration Without Test Peeking:** Partitioning training data strictly into `train_base (1,913) / cal_fit (638) / cal_val (638)` (`fit_eval_overlap_count = 0`) selected **Platt Sigmoid** (`cal_val LogLoss = 0.1020`, `ECE = 0.0223`) over raw LogReg (`LogLoss = 0.1979`, `ECE = 0.1212`) and Isotonic (`LogLoss = 0.1047`). Promoted to live production (**`fake-real-v3-sigmoid`**), Platt Sigmoid cuts Random `ECE` from `0.1065` -> **`0.0181`** (`Brier 0.0525 -> 0.0364`, `LogLoss 0.2094 -> 0.1276`, Random Acc `94.61% -> 95.24%`) and Time `ECE` from `0.1242` -> **`0.0161`**.
+2. **Unseen-Publisher Collapse, Nested `StratifiedGroupKFold` & `22`-Domain `LOGO`:** Canonicalizing 26 domain aliases to 22 (`Cramér's V = 0.9862`) and computing **pooled OOF predictions** across nested group-disjoint folds expose true unseen-domain limits: while mixed-class folds average `70.18%` (`SGKF`) or `78.06%` (`GKF`), Pooled OOF collapses to **`50.51%`** (`SGKF`) and **`50.01%`** (`22`-domain `LOGO`), because mainstream portals agree (`93.41%–98.63%`) while pure-Fake `Facebook Page` (`2.31%`) and `Earki.com` (`0.19%`) act as disjoint class silos.
+3. **Why Platt-Calibrated Logistic Regression Remains Production:** Although `logreg_word_char_lsa` (`92.40%` time, `14.14%` Long-Fake miss) and `LinearSVC` (`90.68%` time, `21.72%` Long-Fake miss) reduce temporal Long-Fake errors, Platt-calibrated `LogisticRegression` (`fake-real-v3-sigmoid`) provides well-calibrated probabilities (`ECE = 0.0181`) powering validation-selected abstention (`conf < 0.55` at `99.06%` `cal_val` coverage) alongside exact averaged linear fold coefficients (`ml/explain.py`).
 
 ---
 
 ## Chapter 8: Testing and Validation
 
-All tests below were executed on **2026-12-02** on Windows 11 after final code edits:
+All tests below were executed cleanly on **2026-12-03** on Windows 11 after final code & reliability edits (pinned `scipy==1.17.1` verified in clean isolated venv via `pip check`):
 
 | Verification Suite | Scope & Command | Outcome |
 |---|---|---|
-| **Backend & ML Unit Tests** | `.\.venv\Scripts\python.exe -m pytest backend\tests\test_api.py tests\test_ml_pipeline.py tests\test_explainability.py tests\test_relation_stress.py tests\test_ultimate_verification.py -v` | **38 passed, 0 failed** (`10.24s`; health, 422, 503 fail-closed, `5` artifacts SHA/round-trip, paired swap stress, calibration, Cohen's kappa workflow, `6` prediction statuses) |
-| **Live Full-Stack Integration** | `.\.venv\Scripts\python.exe -u scripts\run_integration_tests.py` | **41 passed, 0 failed** (14 `no-model` checks + 27 `real-model` checks against live Uvicorn `:8000` & Vite `:5173`) |
-| **Frontend Linter** | `npm.cmd --prefix frontend run lint` (`oxlint`) | **0 errors, 0 warnings** (19 files, 104 rules, `123ms`) |
-| **Frontend Production Build** | `npm.cmd --prefix frontend run build` (`vite build`) | **Passed** in `466ms` (code-split via `React.lazy`: `299.57 kB` main chunk, `369.29 kB` async Dashboard; **0 chunk warnings**) |
-| **Live Browser UI & Mobile QA** | `verify_ui_and_screenshots.py` (Playwright headless Chromium, desktop `1280x860` & mobile `390x844`) | **15 / 15 passed**, `0` uncaught JS console errors (**94/94 total**) |
+| **Backend, API Migration & ML Tests** | `.\.venv\Scripts\python.exe -m pytest -v` | **49 passed, 0 failed** (`25.41s`; API health/422/503, SQLite separate headline/content & `details_json` migration, 3-way calibration/leakage, `v1.0` branding, sample loader, swap stress, kappa) |
+| **Frontend JS Unit & Nav Tests** | `npm.cmd --prefix frontend run test` (`node --test tests/*.test.mjs`) | **7 passed, 0 failed** (`93.76ms`; `formatConfidencePct` `99.9%` cap & `<Link>` SPA navigation) |
+| **Live Full-Stack Integration** | `.\.venv\Scripts\python.exe -u scripts\run_integration_tests.py` | **45 passed, 0 failed** (`14` `no-model` + `31` `real-model` checks across isolated Uvicorn `:18000` & Vite `:15173` via `--bypass-lock`) |
+| **Frontend Linter** | `npm.cmd --prefix frontend run lint` (`oxlint`) | **0 errors, 0 warnings** (`24` files, `104` rules, `55ms`) |
+| **Frontend Production Build** | `npm.cmd --prefix frontend run build` (`vite build`) | **Passed** in `459ms` (code-split via `React.lazy`: `308.88 kB` main chunk, `369.24 kB` async Dashboard; **0 chunk warnings**) |
+| **Browser UI E2E (Pre-Finalization `v1.0`)** | Playwright Chromium (desktop `1366x900` & mobile `390x844`) | **44 passed, 0 failed**, `0` JS errors *(ran cleanly on `v1.0` prior to finalization; **101/101** post-finalization local checks pass)* |
 
 ---
 
 ## Chapter 9: Conclusion and Future Work
 
 ### 9.1 Project Summary and Achieved Objectives
-**Bangla NewsGuard** successfully translates Bangla misinformation research into an explainable, calibrated, local-first web application. All Title Phase commitments (O1–O6) and optimization upgrades were completed and verified: canonical SHA-256 dataset auditing, consistent Bangla preprocessing, paired Module B (`Within-Fake 94.99%` / `BalAcc 96.28%`) with non-overwriting mismatch warnings (`0.42` val cutoff, `100.0%` synthetic swap detection), Platt/Isotonic probability calibration, `5` verified Joblib artifacts, `6` explicit `prediction_status` enums, human annotation + Cohen's Kappa workflow (`ml/annotation_workflow.py`), and **94/94** passing automated QA checks.
+**Bangla NewsGuard v1.0** successfully translates Bangla misinformation research into an explainable, calibrated, local-first web application. All Title Phase commitments (O1–O6), ML reliability upgrades, and FYDP finalization improvements were completed and verified: canonical SHA-256 dataset auditing, consistent Bangla preprocessing, zero-leakage 3-way Platt Sigmoid production calibration (`fake-real-v3-sigmoid`), paired Module B (`Within-Fake 94.99%` / `BalAcc 96.28%`) with 3-way non-overwriting triage (`96.5%` on `200` swapped Real / `100.0%` on `50` stress at `2.0%` false alarm), `6` explicit `prediction_status` enums, lossless separate SQLite `headline`/`content` + `details_json` persistence, consistent `99.9%` confidence display formatting, human annotation + Cohen's Kappa workflow (`ml/annotation_workflow.py`), and **101/101** passing post-finalization local QA checks.
 
 ### 9.2 Honest Limitations & Strict §15 Classification (Full Matrix in `docs/PROJECT_LIMITATIONS.md`)
-1. **Unseen-Publisher Generalization Gap (`DATASET-INTRINSIC` / `NEEDS NEW HUMAN-LABELLED DATA`):** `95.11%` random accuracy drops to `29.17%` (`49.57%` balanced accuracy) on canonical source-grouped holdout (`StratifiedGroupKFold(5)` `69.41%–70.69%`) because `22` canonical domains split cleanly by class (`Cramér's V = 0.9862`, `Facebook Page` `1,432` + `Earki.com` `527` = `97.95%` of fake articles; LOGO `2.59%` and `0.38%`).
-2. **Relation–Label & Earki.com Confounding (`MITIGATED` / `DATASET-INTRINSIC`):** `Earki.com` accounts for `527 / 536` (`98.3%`) of all `Unrelated` records. Paired `relation-paired-v2` + `25`-suffix Bangla stemmer achieves `96.28%` `BalAcc` within `Fake` rows alone, while an isolated synthetic stress check shows `6.0%` supervised sensitivity vs. **`100.0%`** non-overwriting `possible_mismatch_warning` (`2.0%` false alarm on matched Real articles).
-3. **Length Disparity (`MITIGATED`):** Retaining full article text avoids truncation collapse (`72.98%` Long-Fake time error) while emitting `Short input` (`short_input=True`) caution below `25` words without mutating verdicts.
+1. **Unseen-Publisher Generalization Gap (`DATASET-INTRINSIC` / `NEEDS NEW HUMAN-LABELLED DATA`):** `95.24%` calibrated (`95.11%` raw) random accuracy drops to `29.17%` (`49.57%` balanced accuracy) on canonical source-grouped holdout and **`50.51%` Pooled OOF** on nested `StratifiedGroupKFold(5)` (`22`-domain `LOGO` OOF `50.01%`) because `22` canonical domains split cleanly by class (`Cramér's V = 0.9862`, `Facebook Page` `1,432` + `Earki.com` `527` = `97.95%` of fake articles; `LOGO Facebook Page 2.31%`, `Earki.com 0.19%`).
+2. **Relation–Label & Earki.com Confounding (`MITIGATED` / `DATASET-INTRINSIC`):** `Earki.com` accounts for `527 / 536` (`98.32%`) of all `Unrelated` records (`within_fake_domain_grouped 2.23%`). Paired `relation-paired-v2` + Bangla stemming achieves `96.28%` `BalAcc` within `Fake` rows alone, while non-overwriting 3-way triage & `possible_mismatch_warning` flags `96.5%` of `200` isolated swapped Real pairs (`100.0%` of `50` stress pairs) at `2.0%` false alarm.
+3. **Length Disparity (`MITIGATED`):** Retaining full article text avoids truncation collapse (`72.98%` Long-Fake time error), `Word+Char+LSA(64)` cuts temporal Long-Fake misses to `14.14%`, and UI/API emit non-overwriting `Short input` caution below `25` words.
 4. **Corpus Size & Time Anomaly (`FIXED` Logging & Exclusion / `DATASET-INTRINSIC` Scale):** `4,000` articles (`3,987` deduplicated) with one future-dated (`Article ID 1417`, `Samakal News`, `2026-12-18`) record preserved raw and cleanly excluded from `time_based` (`87.42% -> 87.41%`).
-5. **Non-Fact-Checking Scope & CPU Constraints (`OUTSIDE SCOPE` / `FIXED` UI Hygiene):** Linear TF-IDF classifiers detect statistical text patterns rather than verifying external factual truth; frontend bundle splitting (`React.lazy`, `299.57 kB` main chunk in `466ms`) and `0` lint warnings are verified clean.
+5. **Non-Fact-Checking Scope & CPU Constraints (`OUTSIDE SCOPE` / `FIXED` UI Hygiene):** Linear TF-IDF classifiers detect statistical text patterns rather than verifying external factual truth; frontend bundle splitting (`React.lazy`, `308.88 kB` main chunk in `459ms`), `0` oxlint warnings (`24` files), and `7` unit/navigation tests pass cleanly.
 
 ### 9.3 Future Work
 1. Curate a balanced, multi-publisher external test set where both authentic and fake articles originate from overlapping domains.
@@ -585,7 +592,8 @@ cd "C:\Users\RaFi\Downloads\banglanewsguard (1)"
 .\.venv\Scripts\python.exe -m ml.audit_dataset
 .\.venv\Scripts\python.exe -u -m ml.experiments
 .\.venv\Scripts\python.exe -m ml.generate_charts
-.\.venv\Scripts\python.exe -m pytest backend\tests\test_api.py tests\test_ml_pipeline.py tests\test_explainability.py tests\test_relation_stress.py -v
+.\.venv\Scripts\python.exe -m pytest -v
+npm.cmd --prefix frontend run test
 .\.venv\Scripts\python.exe -u scripts\run_integration_tests.py
 ```
 - **Start App:** Double-click `start.bat`, or run `scripts\run-backend.ps1` + `scripts\run-frontend.ps1`.
@@ -594,5 +602,13 @@ cd "C:\Users\RaFi\Downloads\banglanewsguard (1)"
 ### Appendix B — Complete Supporting Documentation Index
 - `docs/DATASET_AUDIT.md`, `backend/ml/reports/dataset_audit.json`, `backend/ml/reports/dataset_statistics.csv`
 - `docs/REPOSITORY_AUDIT.md`, `docs/INSTALLATION_GUIDE.md`, `docs/USER_MANUAL.md`, `docs/API_DOCUMENTATION.md`, `docs/DEPLOYMENT_GUIDE.md`, `docs/TROUBLESHOOTING.md`
+- `docs/UPGRADE_AUDIT.md`, `docs/ML_METHODOLOGY.md`, `docs/MODEL_EVALUATION.md`, `docs/DATASET_LIMITATIONS.md`, `docs/TEST-REPORT.md`
 - `docs/final-defense/FINAL_DEFENSE_QA.md`, `docs/final-defense/PROJECT_EXPLANATION_IN_BANGLA.md`
 - `docs/final-defense/presentation/` (Outline, Slide Content, Speaker Notes, Demo Script, Checklist, `.pptx` & `.pdf`)
+
+---
+
+**BanglaNewsGuard v1.0** · A Machine Learning-Based Bangla Fake News Detection System  
+Designed & Developed by **Md. Rafiul Karim** · © 2026 Md. Rafiul Karim. All rights reserved.  
+*AI Prediction Disclaimer:* BanglaNewsGuard provides machine-learning-based predictions and analytical insights. These predictions do not independently verify the factual truth of a news article. Users should consult reliable sources before making important decisions based on news content.  
+*Dataset Attribution:* `BanglaFakeNews2025 v3`, Source: Mendeley Data, DOI: `10.17632/c6hf7g5f3t.3`, License: `CC BY 4.0`.

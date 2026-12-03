@@ -12,6 +12,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from ..config import DISPLAY_VERSION
 from ..schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -31,6 +32,7 @@ from ..services.history import (
     get_history_item,
     get_statistics,
     list_history,
+    parse_details,
     save_analysis,
 )
 from ..services.predictor import ModelNotLoadedError
@@ -44,33 +46,12 @@ def _excerpt(text: str, limit: int = 200) -> str:
     return text if len(text) <= limit else text[:limit] + "…"
 
 
-def _parse_json_list(raw) -> list:
-    """Parse a stored JSON list column. NULL / bad data -> [] (old rows)."""
-    if not raw:
-        return []
-    try:
-        value = json.loads(raw)
-    except Exception:
-        return []
-    return value if isinstance(value, list) else []
-
-
-def _parse_json_dict(raw):
-    """Parse a stored JSON object column. NULL / bad data -> None (old rows)."""
-    if not raw:
-        return None
-    try:
-        value = json.loads(raw)
-    except Exception:
-        return None
-    return value if isinstance(value, dict) else None
-
-
 @router.get("/health", response_model=HealthResponse)
 def health(request: Request):
     predictor = request.app.state.predictor
     return HealthResponse(
         status="ok" if predictor.loaded else "degraded",
+        app_version=DISPLAY_VERSION,
         model_loaded=predictor.loaded,
         model=predictor.model_name if predictor.loaded else None,
         model_version=predictor.model_version if predictor.loaded else None,
@@ -160,12 +141,12 @@ def analyze(payload: AnalyzeRequest, request: Request):
     if settings.history_enabled:
         session_factory = request.app.state.session_factory
         with session_factory() as session:
-            # Headline and content are stored in their SEPARATE columns
-            # (v1.0 gap §11): content is the article body only, never
-            # headline + content concatenated.
             record = save_analysis(
-                session, headline=payload.headline, content=payload.content or "",
-                prediction_result=result)
+                session,
+                headline=payload.headline,
+                content=payload.content or "",
+                prediction_result=result,
+            )
     return AnalyzeResponse(
         id=record.id if record else 0,
         prediction=result["prediction"],
@@ -228,6 +209,34 @@ def relation(payload: AnalyzeRequest, request: Request):
     )
 
 
+def _history_item(record) -> HistoryItem:
+    """History list entry: stored fields as-is, never fabricated.
+
+    Rows written before details_json existed read back with None / []
+    new fields (v1.0 gap \u00a711).
+    """
+    details = parse_details(record)
+    explanation = None
+    if details.get("explanation_fake_real") is not None or details.get("explanation_relation") is not None:
+        explanation = {
+            "fake_real": details.get("explanation_fake_real"),
+            "relation": details.get("explanation_relation"),
+        }
+    return HistoryItem(
+        id=record.id, headline=record.headline,
+        text_excerpt=_excerpt(record.content),
+        prediction=record.prediction, display_label=record.display_label,
+        model_score=record.model_score, model_version=record.model_version,
+        created_at=record.created_at,
+        prediction_status=details.get("prediction_status"),
+        prediction_statuses=details.get("prediction_statuses") or [],
+        relation_model_version=details.get("relation_model_version"),
+        explanation_summary_en=details.get("explanation_summary_en"),
+        explanation_summary_bn=details.get("explanation_summary_bn"),
+        explanation=explanation,
+    )
+
+
 @router.get("/history", response_model=HistoryResponse)
 def history(
     request: Request,
@@ -236,21 +245,7 @@ def history(
 ):
     with request.app.state.session_factory() as session:
         total, rows = list_history(session, limit=limit, offset=offset)
-        return HistoryResponse(total=total, items=[
-            HistoryItem(
-                id=r.id, headline=r.headline,
-                text_excerpt=_excerpt(r.content),
-                prediction=r.prediction, display_label=r.display_label,
-                model_score=r.model_score, model_version=r.model_version,
-                created_at=r.created_at,
-                prediction_status=r.prediction_status,
-                prediction_statuses=_parse_json_list(r.prediction_statuses),
-                relation_model_version=r.relation_model_version,
-                explanation_summary_en=r.explanation_summary_en,
-                explanation_summary_bn=r.explanation_summary_bn,
-                explanation=_parse_json_dict(r.explanation_data),
-            ) for r in rows
-        ])
+        return HistoryResponse(total=total, items=[_history_item(r) for r in rows])
 
 
 @router.get("/history/{record_id}")
@@ -259,6 +254,31 @@ def history_item(record_id: int, request: Request):
         record = get_history_item(session, record_id)
         if record is None:
             raise HTTPException(status_code=404, detail="History item not found.")
+        details = parse_details(record)
+        relation_fallback = (
+            {
+                "prediction": record.relation_prediction,
+                "display_label": record.relation_display_label,
+                "model_score": record.relation_score,
+                "probabilities": None,
+            }
+            if record.relation_prediction
+            else None
+        )
+        stored_relation = details.get("relation") if details.get("relation") is not None else relation_fallback
+        relation_out = None
+        if stored_relation is not None:
+            relation_out = dict(stored_relation)
+            # Stored relation blocks predate the version field; inject it
+            # from the stored details (None for legacy rows, never guessed).
+            relation_out["model_version"] = details.get("relation_model_version")
+        explanation = None
+        if details.get("explanation_fake_real") is not None or details.get("explanation_relation") is not None:
+            explanation = {
+                "fake_real": details.get("explanation_fake_real"),
+                "relation": details.get("explanation_relation"),
+            }
+        uncertainty = details.get("uncertainty")
         return {
             "id": record.id,
             "headline": record.headline,
@@ -267,26 +287,26 @@ def history_item(record_id: int, request: Request):
             "display_label": record.display_label,
             "model_score": record.model_score,
             "probabilities": {"real": record.prob_real, "fake": record.prob_fake},
+            "model": details.get("model") or "Logistic Regression",
             "model_version": record.model_version,
-            # NULL for rows written before the v1.0 columns existed:
-            # returned as-is, never synthesized (gap §11).
-            "prediction_status": record.prediction_status,
-            "prediction_statuses": _parse_json_list(record.prediction_statuses),
-            "relation_model_version": record.relation_model_version,
-            "explanation_summary_en": record.explanation_summary_en,
-            "explanation_summary_bn": record.explanation_summary_bn,
-            "explanation": _parse_json_dict(record.explanation_data),
-            "relation": (
-                {
-                    "prediction": record.relation_prediction,
-                    "display_label": record.relation_display_label,
-                    "model_score": record.relation_score,
-                    "probabilities": None,
-                    "model_version": record.relation_model_version,
-                }
-                if record.relation_prediction
-                else None
-            ),
+            "model_calibration_method": details.get("model_calibration_method"),
+            "prediction_status": details.get("prediction_status"),
+            "prediction_statuses": details.get("prediction_statuses") or [],
+            "requires_verification": True,
+            "disclaimer": details.get("disclaimer"),
+            "relation": relation_out,
+            "relation_model": details.get("relation_model"),
+            "relation_model_version": details.get("relation_model_version"),
+            "relation_model_prediction": details.get("relation_model_prediction"),
+            "lexical_overlap_score": details.get("lexical_overlap_score"),
+            "possible_mismatch_warning": details.get("possible_mismatch_warning"),
+            "explanation_fake_real": details.get("explanation_fake_real"),
+            "explanation_relation": details.get("explanation_relation"),
+            "explanation_summary_en": details.get("explanation_summary_en"),
+            "explanation_summary_bn": details.get("explanation_summary_bn"),
+            "explanation": explanation,
+            "uncertainty": uncertainty,
+            "uncertainty_warning": uncertainty,
             "created_at": record.created_at,
         }
 
