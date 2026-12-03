@@ -27,6 +27,15 @@ def init_db(engine) -> None:
             ("relation_prediction", "VARCHAR(20)"),
             ("relation_display_label", "VARCHAR(50)"),
             ("relation_score", "FLOAT"),
+            # v1.0 gap §11: uncertainty status, explanation data,
+            # relation model version. Added only if missing; old rows
+            # keep NULL in these columns and stay readable.
+            ("relation_model_version", "VARCHAR(100)"),
+            ("prediction_status", "VARCHAR(100)"),
+            ("prediction_statuses", "TEXT"),
+            ("explanation_summary_en", "TEXT"),
+            ("explanation_summary_bn", "TEXT"),
+            ("explanation_data", "TEXT"),
         ):
             if name not in cols:
                 conn.execute(text(f"ALTER TABLE analyses ADD COLUMN {name} {ddl}"))

@@ -53,27 +53,23 @@ const PAPERS = [
 ]
 
 export default function References() {
-  const { lang } = useLang()
+  const { lang, t } = useLang()
   const isBn = lang === 'bn'
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        eyebrow={isBn ? 'একাডেমিক তথ্যসূত্র' : 'Academic Bibliography'}
-        title={isBn ? 'তথ্যসূত্র ও ডেটাসেট কৃতজ্ঞতা' : 'References & Dataset Attribution'}
-        subtitle={
-          isBn
-            ? 'এই প্রজেক্টে ব্যবহৃত যাচাইকৃত গবেষণাপত্র এবং মূল BanglaFakeNews2025 v3 ডেটাসেটের সম্পূর্ণ তথ্য।'
-            : 'Verified primary literature and primary training dataset attribution.'
-        }
+        eyebrow="Academic Bibliography"
+        title="References & Dataset Attribution"
+        subtitle={t('references.subtitle')}
       />
 
-      <section className="card border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/50 p-6">
-        <p className="eyebrow">{isBn ? 'প্রাথমিক ডেটাসেট (অপরিবর্তিত মূল উৎস)' : 'Primary Dataset (Fixed Source)'}</p>
-        <h2 className="mt-1 font-display text-xl font-bold text-slate-900">
+      <section className="card border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-indigo-50/70 dark:from-indigo-950/70 via-white dark:via-slate-900 to-violet-50/50 dark:to-violet-950/60 p-6 dark:border-indigo-800 dark:from-indigo-950/60 dark:via-slate-900 dark:to-violet-950/50">
+        <p className="eyebrow">{t('references.datasetLabel')}</p>
+        <h2 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-slate-100">
           BanglaFakeNews2025 — Version 3 (CC BY 4.0)
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+        <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
           <strong>[7]</strong> Maliha, S., Hossain, M. S. (Bangladesh University of Professionals), &amp; Anwar, M. M.
           (Jahangirnagar University). <em>BanglaFakeNews2025, Version 3.</em> Mendeley Data.
         </p>
@@ -82,38 +78,36 @@ export default function References() {
             href="https://data.mendeley.com/datasets/c6hf7g5f3t/3"
             target="_blank"
             rel="noreferrer"
-            className="chip bg-indigo-100 text-indigo-800 hover:bg-indigo-200"
+            className="chip bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-200"
           >
             DOI: 10.17632/c6hf7g5f3t.3 ↗
           </a>
-          <span className="chip bg-emerald-100 text-emerald-800">License: CC BY 4.0</span>
-          <span className="chip bg-slate-100 text-slate-700">4,000 Bangla Articles (2,000 Real / 2,000 Fake)</span>
+          <span className="chip bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200">License: CC BY 4.0</span>
+          <span className="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">4,000 Bangla Articles (2,000 Real / 2,000 Fake)</span>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          {isBn
-            ? 'বিঃদ্রঃ শুধুমাত্র মূল বাংলা Excel ফাইল দুটি (Bangla_Real_News_Dataset.xlsx ও Bangla_Fake_News_Dataset.xlsx) প্রোডাকশন মডেলে ব্যবহৃত হয়েছে; ইংরেজি অনুবাদ বাদ দেওয়া হয়েছে।'
-            : 'Note: Only the two original Bangla Excel files were used in production models; English translations were excluded.'}
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          {t('references.datasetNote')}
         </p>
       </section>
 
       <section className="card space-y-4 p-6">
-        <h2 className="font-display text-lg font-bold text-slate-900">
-          {isBn ? 'যাচাইকৃত গবেষণাপত্রসমূহ' : 'Verified Academic Literature'}
+        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">
+          {t('references.literatureTitle')}
         </h2>
         <ol className="space-y-4">
           {PAPERS.map((p) => (
-            <li key={p.id} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-              <p className="text-sm leading-relaxed text-slate-800">
-                <span className="font-bold text-indigo-700">{p.id}</span> {p.citation}
+            <li key={p.id} className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 p-4">
+              <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                <span className="font-bold text-indigo-700 dark:text-indigo-300">{p.id}</span> {p.citation}
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                 {isBn ? p.noteBn : p.noteEn}
               </p>
               <a
                 href={p.url}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1.5 inline-block text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                className="mt-1.5 inline-block text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
               >
                 {p.url} ↗
               </a>

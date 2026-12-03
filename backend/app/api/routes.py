@@ -21,6 +21,7 @@ from ..schemas import (
     HistoryResponse,
     ModelMetricsResponse,
     NextSampleRequest,
+    RelationResponse,
     SampleStatusResponse,
     StatisticsResponse,
 )
@@ -41,6 +42,28 @@ router = APIRouter()
 def _excerpt(text: str, limit: int = 200) -> str:
     text = (text or "").strip()
     return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _parse_json_list(raw) -> list:
+    """Parse a stored JSON list column. NULL / bad data -> [] (old rows)."""
+    if not raw:
+        return []
+    try:
+        value = json.loads(raw)
+    except Exception:
+        return []
+    return value if isinstance(value, list) else []
+
+
+def _parse_json_dict(raw):
+    """Parse a stored JSON object column. NULL / bad data -> None (old rows)."""
+    if not raw:
+        return None
+    try:
+        value = json.loads(raw)
+    except Exception:
+        return None
+    return value if isinstance(value, dict) else None
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -137,10 +160,11 @@ def analyze(payload: AnalyzeRequest, request: Request):
     if settings.history_enabled:
         session_factory = request.app.state.session_factory
         with session_factory() as session:
-            content = " ".join(
-                part for part in [payload.headline, payload.content] if part)
+            # Headline and content are stored in their SEPARATE columns
+            # (v1.0 gap §11): content is the article body only, never
+            # headline + content concatenated.
             record = save_analysis(
-                session, headline=payload.headline, content=content,
+                session, headline=payload.headline, content=payload.content or "",
                 prediction_result=result)
     return AnalyzeResponse(
         id=record.id if record else 0,
@@ -172,6 +196,38 @@ def analyze(payload: AnalyzeRequest, request: Request):
     )
 
 
+@router.post("/relation", response_model=RelationResponse)
+def relation(payload: AnalyzeRequest, request: Request):
+    """Standalone headline-content relation analysis (v1.0 gap §10).
+
+    Same input validation as /api/analyze (AnalyzeRequest: headline
+    <= 500 chars, content <= 20,000, at least one non-empty; empty
+    input -> 422). Runs only the relation model (+ lexical overlap /
+    triage) and returns the RelationResult block. No Fake/Real
+    prediction is made and nothing is written to history. Missing
+    relation model -> 503, never a fabricated verdict.
+    """
+    predictor = request.app.state.predictor
+    try:
+        result = predictor.predict_relation(payload.headline, payload.content)
+    except ModelNotLoadedError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return RelationResponse(
+        relation=result["relation"],
+        relation_model=result.get("relation_model"),
+        relation_model_version=result.get("relation_model_version"),
+        relation_model_prediction=result.get("relation_model_prediction"),
+        lexical_overlap_score=result.get("lexical_overlap_score"),
+        possible_mismatch_warning=result.get("possible_mismatch_warning"),
+        explanation_relation=result.get("explanation_relation"),
+        requires_verification=True,
+        disclaimer=result["disclaimer"],
+        headline=payload.headline,
+    )
+
+
 @router.get("/history", response_model=HistoryResponse)
 def history(
     request: Request,
@@ -187,6 +243,12 @@ def history(
                 prediction=r.prediction, display_label=r.display_label,
                 model_score=r.model_score, model_version=r.model_version,
                 created_at=r.created_at,
+                prediction_status=r.prediction_status,
+                prediction_statuses=_parse_json_list(r.prediction_statuses),
+                relation_model_version=r.relation_model_version,
+                explanation_summary_en=r.explanation_summary_en,
+                explanation_summary_bn=r.explanation_summary_bn,
+                explanation=_parse_json_dict(r.explanation_data),
             ) for r in rows
         ])
 
@@ -206,12 +268,21 @@ def history_item(record_id: int, request: Request):
             "model_score": record.model_score,
             "probabilities": {"real": record.prob_real, "fake": record.prob_fake},
             "model_version": record.model_version,
+            # NULL for rows written before the v1.0 columns existed:
+            # returned as-is, never synthesized (gap §11).
+            "prediction_status": record.prediction_status,
+            "prediction_statuses": _parse_json_list(record.prediction_statuses),
+            "relation_model_version": record.relation_model_version,
+            "explanation_summary_en": record.explanation_summary_en,
+            "explanation_summary_bn": record.explanation_summary_bn,
+            "explanation": _parse_json_dict(record.explanation_data),
             "relation": (
                 {
                     "prediction": record.relation_prediction,
                     "display_label": record.relation_display_label,
                     "model_score": record.relation_score,
                     "probabilities": None,
+                    "model_version": record.relation_model_version,
                 }
                 if record.relation_prediction
                 else None

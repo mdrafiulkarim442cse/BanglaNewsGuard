@@ -99,7 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "consistency), with word-level explanations and uncertainty "
                     "warnings. Predictions are automated estimates, not "
                     "independent fact verification.",
-        version="0.2.0",
+        version="1.0.0",
         lifespan=lifespan,
     )
     app.state.settings = settings

@@ -1,18 +1,22 @@
 # BanglaNewsGuard — Verification & Test Report (`docs/TEST-REPORT.md`)
 
-**Test Date:** 2026-12-03 (`upgrade/thesis-reliability` branch)  
+**Test Date:** 2026-12-03 (`upgrade/thesis-reliability` branch; re-verified the same day on Linux — see note below)  
 **Environment:** Windows 11 (`7.68 GB` RAM, Intel CPU), Python `3.12.10`, `pytest 8.3.4`, Node/Vite `8.4.0`, `oxlint`, Headless Chromium (Microsoft Edge WebDriver channel)  
-**Grand Total:** **`118 passed, 0 failed`** (`47` unit/API/ML/leakage pytest + `44` live full-stack HTTP integration + `27` Playwright browser E2E), plus clean `oxlint` (`0` warnings/errors) and `vite build` (`< 1s`).
+**Re-verification (2026-12-03, Linux):** Python `3.12.3`, `pytest 8.3.4`, Node `v24.22.1`, Vite `8.4.0`, `oxlint`, run against the working tree including the in-progress v1.0 changes. The pytest and integration totals below are from this re-verification run; the Playwright suite was written but could not be executed (no Chromium in that environment — see §3).  
+**Grand Total (executed tests):** **`135 passed, 0 failed`** (`58` pytest + `45` live full-stack HTTP integration + `32` Vitest), plus clean `oxlint` (`0` warnings/errors) and clean `vite build` (`1.61s`). **Playwright E2E: 8 tests written in `tests/e2e/`, 0 executed — not yet run** (see §3).
 
 ---
 
-## 1. Automated `pytest` Suite (`47 / 47 PASSED`)
+## 1. Automated `pytest` Suite (`58 / 58 PASSED`)
 
-Command executed: `.\.venv\Scripts\python.exe -m pytest -v` (`52.49s`)
+Command executed: `.venv/bin/python -m pytest -q` on Linux (`57.30s`, `0` failed). (The original Windows run on this date reported `47 / 47`; the total grew to `58` because the working tree gained `backend/tests/test_history_relation.py` with 11 new tests for the standalone relation endpoint and separate history storage.)
+
+Environment note: the `58 / 58` result requires the pinned scikit-learn 1.5.2. A development venv with scikit-learn 1.9.1 gives `57 passed, 1 failed` — `test_calibration_split_disjoint_zero_overlap` fails there because `CalibratedClassifierCV(cv='prefit')` was removed in newer scikit-learn. Re-create the venv from the pinned `ml/requirements.txt` before running the suite.
 
 | Test Module | Passed / Total | Verified Coverage |
 |---|---:|---|
 | `backend/tests/test_api.py` | `14 / 14` | `/api/health`, `/api/model/metrics`, `/api/analyze`, headline+content/headline-only sensitivity, 422 bounds, 503 degraded mode without leaks, history CRUD, rate limit |
+| `backend/tests/test_history_relation.py` | `11 / 11` | Separate headline/content storage, uncertainty + explanation + relation-model-version storage, legacy-DB migration adding the new columns, standalone `POST /api/relation` endpoint (same relation block as `/api/analyze`, headline-only/content-only, validation parity, 503 without any model / without relation model) |
 | `tests/test_calibration_and_leakage.py` | `5 / 5` | Disjoint 3-way calibration (`fit_eval_overlap_count == 0`, synthetic + report verification), group-disjoint inner folds, metadata column exclusion (`Domain`/`Source`/`F-Type`/`Article ID`), 3-way triage (`Related` / `Possibly Unrelated` / `Insufficient Evidence`), bilingual summaries, `/api/analyze` + `/api/model/metrics` live schema checks |
 | `tests/test_explainability.py` | `6 / 6` | Whole-word Bangla tokenization regression, linear attribution weights & directions, English/OOV flags, `<25w` uncertainty flags, non-overwriting lexical overlap warning |
 | `tests/test_ml_pipeline.py` | `9 / 9` | Bangla negation/date/number preservation, deduplication & near-duplicate isolation, leak-free splits, fail-closed missing models, real Excel loading |
@@ -22,28 +26,26 @@ Command executed: `.\.venv\Scripts\python.exe -m pytest -v` (`52.49s`)
 
 ---
 
-## 2. Live Full-Stack Integration Suite (`44 / 44 PASSED`)
+## 2. Live Full-Stack Integration Suite (`45 / 45 PASSED`)
 
-Command executed: `.\.venv\Scripts\python.exe -u scripts\run_integration_tests.py`
+Command executed: `.venv/bin/python -u scripts/run_integration_tests.py` on Linux (`45 passed, 0 failed`).
 
 - **Mode `no-model` (`14 / 14`):** Verified frontend HTML/Bangla title, CORS headers, degraded `/api/health`, `no_model` metrics, 422 payload bounds, 503 `/api/analyze` cleanly hiding local paths.
-- **Mode `real-model` (`30 / 30`):** Verified `fake-real-v3-sigmoid` loaded (`status: ok`), real random accuracy metrics (`> 0.9`), headline-only / content-only / dual-model `/api/analyze` persistence, paired `relation` output with `relation_assessment`, `matched_terms`, `missing_terms`, `explanation_summary_en`, `explanation_summary_bn`, `uncertainty.reasons_bn`, SQLite history/statistics CRUD, and alternating 4-click sample loading (`Fake -> Real -> Fake -> Real`).
+- **Mode `real-model` (`31 / 31`):** Verified `fake-real-v3-sigmoid` loaded (`status: ok`), real random accuracy metrics (`> 0.9`), headline-only / content-only / dual-model `/api/analyze` persistence, paired `relation` output with `relation_assessment`, `matched_terms`, `missing_terms`, `explanation_summary_en`, `explanation_summary_bn`, `uncertainty.reasons_bn`, SQLite history/statistics CRUD, history item detail storing headline/content separately, and alternating 4-click sample loading (`Fake -> Real -> Fake -> Real`). (This mode previously had 30 cases; the extra case is the separate headline/content history-detail check.)
 
 ---
 
-## 3. Headless Browser E2E Verification (`27 / 27 PASSED`)
+## 3. Headless Browser E2E Verification (Playwright) — NOT YET RUN
 
-Verified against live Vite + FastAPI servers in headless Chromium:
-- Home page loads live `fake-real-v3-sigmoid` status & switches `BN` $\leftrightarrow$ `EN` cleanly.
-- Analyzer loads click #1 `Fake News Dataset` and alternates click #2 `Real News Dataset`, submits to `/result/:id`, and displays calibrated confidence capped at `99.9%` (never misleading `100%` — e.g. `99.9%` on sample & `82.4%` on custom test), `In-Corpus Sample Reminder`, `Calibrated: sigmoid` badge, `Plain-Language Explanation — কেন এই ফলাফল এসেছে?` card, and updated pooled OOF limitation note (`50.51%`).
-- Custom mismatched headline/content test displays **`Possibly Unrelated`** badge and **`Unmatched headline terms`**.
-- `/methodology` renders `Zero-Leakage Calibration Split` (`train_base=1913 / cal_fit=638 / cal_val=638`), `Pooled OOF Acc`, `False Positive & False Negative Error Analysis` cards, `logreg_word_char_lsa`, and `200-Pair Swapped-Real` benchmark.
-- `/limitations` displays verified `13/94` (`13.83%`), `50.51%` Pooled OOF, and `Platt ECE 0.1065 -> 0.0181`.
-- `/dashboard`, `/history`, `/about`, `/references` render cleanly with **`0` browser console errors** and **`0` uncaught page errors**.
+- **Correction:** the previous version of this report claimed `27 / 27 PASSED`. That claim is withdrawn: no Playwright suite, config, or dependency existed in the tree at baseline (commit `2d28c2c`), so the number 27 was unverifiable (see `docs/V1_GAP_ANALYSIS.md` §21). No Playwright result is claimed here.
+- **A real suite now exists:** `tests/e2e/` — 8 tests in 5 spec files (`analyze.spec.js` 2, `relation.spec.js` 2, `history.spec.js` 1, `language.spec.js` 1, `theme.spec.js` 2), `@playwright/test 1.65.2`, `playwright.config.js` (baseURL `http://127.0.0.1:5173`, single worker). It covers: sample load → analyze → verdict with calibrated confidence; relation display plus a mismatched headline/content pair verified against the live API (`Possibly Unrelated`, 23% lexical overlap); history appearance and reopen; Bangla/English toggle persistence (`bng-lang`); theme toggle and Settings radios persistence (`bng-theme`). Test discovery was verified (`playwright test --list`: 8 tests), and the app side was verified live (backend `/api/health` ok with `fake-real-v3-sigmoid`, Vite dev serving on 5173, `/api` proxy working).
+- **Why not run:** no Chromium exists in the Linux environment used for this verification (no system browser, `~/.cache/ms-playwright` absent), and `npx playwright install chromium` did not complete there (the download's approval timed out). **0 Playwright tests executed, 0 passed, 0 failed.**
+- **To run:** start the backend and frontend as documented in `tests/e2e/README.md`, then `cd tests/e2e && npm install && npx playwright install chromium && npm test`. Record the real pass/fail counts here afterwards; do not claim a result until then.
 
 ---
 
 ## 4. Frontend Static Analysis & Production Build (`PASSED`)
 
-- **`oxlint`:** `Found 0 warnings and 0 errors` (`19` files, `104` rules, `158ms`).
-- **`vite build`:** `640` modules transformed, clean bundle built in `1.11s` (`0` warnings/errors).
+- **Vitest (`npx vitest run`):** **32 / 32 PASSED** (4 test files: `src/components/__tests__/ui.test.jsx`, `i18n.test.jsx`, `theme.test.jsx`, `src/pages/__tests__/routing.test.jsx` — component rendering, language switch + English-title policy, theme persistence, routing/navigation).
+- **`oxlint`:** `Found 0 warnings and 0 errors` (`28` files, `104` rules, `220ms`).
+- **`vite build`:** clean bundle built in `1.61s` (`0` warnings/errors).

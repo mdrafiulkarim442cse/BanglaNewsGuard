@@ -7,8 +7,7 @@ import { EmptyState, ErrorBanner, Icon, LoadingSpinner, PageHeader, PrimaryLink,
 import { useLang } from '../i18nContext'
 
 export default function Dashboard() {
-  const { lang } = useLang()
-  const isBn = lang === 'bn'
+  const { t } = useLang()
   const [stats, setStats] = useState(null)
   const [recent, setRecent] = useState([])
   const [loading, setLoading] = useState(true)
@@ -42,12 +41,12 @@ export default function Dashboard() {
     return () => { active = false }
   }, [])
 
-  if (loading) return <LoadingSpinner label="Loading dashboard…" />
+  if (loading) return <LoadingSpinner label={t('dashboard.loading')} />
   if (error) {
     return (
       <div>
         <PageHeader title="Dashboard" />
-        <ErrorBanner title="Dashboard unavailable" message={error} onRetry={load} />
+        <ErrorBanner title={t('dashboard.errorTitle')} message={error} onRetry={load} />
       </div>
     )
   }
@@ -62,20 +61,20 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={isBn ? 'ড্যাশবোর্ড' : 'Dashboard'}
-        title={isBn ? 'বিশ্লেষণ ড্যাশবোর্ড' : 'Dashboard'}
-        subtitle={isBn ? 'ব্যাকএন্ড API থেকে সরাসরি প্রাপ্ত পরিসংখ্যান — কোনো বানানো সংখ্যা নেই।' : 'Live numbers from the backend API — nothing here is hardcoded.'}
-        action={<PrimaryLink to="/analyze">{isBn ? 'সংবাদ বিশ্লেষণ →' : 'Analyze news →'}</PrimaryLink>}
+        eyebrow="Dashboard"
+        title="Dashboard"
+        subtitle={t('dashboard.subtitle')}
+        action={<PrimaryLink to="/analyze">{t('dashboard.cta')}</PrimaryLink>}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 animate-fade-up">
-        <StatCard label={isBn ? 'মোট বিশ্লেষণ' : 'Total analyses'} value={total} sub={isBn ? 'সর্বমোট' : 'All time'} tone="indigo" icon="chart" />
-        <StatCard label={isBn ? 'ভুয়া-সদৃশ' : 'Fake-like'} value={stats?.fake_like ?? 0} sub={isBn ? 'ভুয়া-সদৃশ চিহ্নিত' : 'Flagged fake-like'} tone="rose" icon="alert" />
-        <StatCard label={isBn ? 'সত্য-সদৃশ' : 'Real-like'} value={stats?.real_like ?? 0} sub={isBn ? 'সত্য-সদৃশ চিহ্নিত' : 'Flagged real-like'} tone="emerald" icon="shield" />
+        <StatCard label={t('dashboard.statTotal')} value={total} sub={t('dashboard.subAllTime')} tone="indigo" icon="chart" />
+        <StatCard label={t('dashboard.statFake')} value={stats?.fake_like ?? 0} sub={t('dashboard.subFake')} tone="rose" icon="alert" />
+        <StatCard label={t('dashboard.statReal')} value={stats?.real_like ?? 0} sub={t('dashboard.subReal')} tone="emerald" icon="shield" />
         <StatCard
-          label={isBn ? 'গড় মডেল স্কোর' : 'Avg. model score'}
+          label={t('dashboard.statAvg')}
           value={stats?.average_model_score != null ? `${Math.round(stats.average_model_score * 100)}%` : '—'}
-          sub={stats?.last_analyzed_at ? `${isBn ? 'সর্বশেষ' : 'Last'}: ${new Date(stats.last_analyzed_at).toLocaleString()}` : (isBn ? 'এখনো কোনো বিশ্লেষণ নেই' : 'No analyses yet')}
+          sub={stats?.last_analyzed_at ? `${t('dashboard.subLast')}: ${new Date(stats.last_analyzed_at).toLocaleString()}` : t('dashboard.subNoAnalyses')}
           tone="slate"
           icon="sparkles"
         />
@@ -83,9 +82,9 @@ export default function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2 animate-fade-up-1">
         <section className="card p-6">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-slate-100">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/30"><Icon name="chart" className="h-4 w-4" /></span>
-            {isBn ? 'পূর্বাভাস বণ্টন' : 'Prediction split'}
+            {t('dashboard.splitTitle')}
           </h2>
           {hasData ? (
             <div className="relative mt-2 h-72">
@@ -103,49 +102,48 @@ export default function Dashboard() {
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <p className="font-display text-4xl font-extrabold tracking-tight text-slate-900">{total}</p>
-                <p className="text-sm font-medium text-slate-500">analyses</p>
+                <p className="font-display text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">{total}</p>
+                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('dashboard.analysesWord')}</p>
               </div>
               <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 gap-4 text-sm font-semibold">
-                <span className="flex items-center gap-1.5 text-rose-600"><span className="h-3 w-3 rounded-full bg-rose-500" />Fake-like</span>
-                <span className="flex items-center gap-1.5 text-emerald-600"><span className="h-3 w-3 rounded-full bg-emerald-500" />Real-like</span>
+                <span className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400"><span className="h-3 w-3 rounded-full bg-rose-500" />Fake-like</span>
+                <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400"><span className="h-3 w-3 rounded-full bg-emerald-500" />Real-like</span>
               </div>
             </div>
           ) : (
-            <p className="mt-4 text-sm text-slate-500">No analyses yet — the chart will appear after the first analysis.</p>
+            <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">{t('dashboard.noData')}</p>
           )}
         </section>
 
         <section className="card relative overflow-hidden p-6">
           <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-indigo-500/10 blur-2xl" aria-hidden="true" />
-          <h2 className="relative flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+          <h2 className="relative flex items-center gap-2 font-display text-lg font-bold text-slate-900 dark:text-slate-100">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/30"><Icon name="doc" className="h-4 w-4" /></span>
-            About these numbers
+            {t('dashboard.aboutTitle')}
           </h2>
-          <p className="relative mt-3 text-sm leading-relaxed text-slate-600">
-            Counts come from <code className="rounded bg-slate-100 px-1 font-semibold">GET /api/statistics</code> and
-            recent rows from <code className="rounded bg-slate-100 px-1 font-semibold">GET /api/history</code>.
-            They reflect only analyses run through this backend — they are not
-            accuracy figures, and they say nothing about how often the model is right.
+          <p className="relative mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            {t('dashboard.aboutText1a')}
+            <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 font-semibold dark:bg-slate-800">GET /api/statistics</code>
+            {t('dashboard.aboutText1b')}
+            <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 font-semibold dark:bg-slate-800">GET /api/history</code>
+            {t('dashboard.aboutText1c')}
           </p>
-          <p className="relative mt-3 text-sm leading-relaxed text-slate-600">
-            {isBn
-              ? 'মডেলের প্রকৃত মূল্যায়ন ফলাফল দেখতে '
-              : 'Real holdout evaluation metrics live in '}
-            <code className="rounded bg-slate-100 px-1 font-semibold">ml/reports/EXPERIMENTS.md</code>
-            {isBn ? ' এবং ' : ' and on the '}
-            <Link to="/methodology" className="font-semibold text-indigo-600 hover:text-indigo-800">
-              {isBn ? 'পদ্ধতি ও মডেল পাতায় যান' : 'Methodology page'}
+          <p className="relative mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            {t('dashboard.aboutText2a')}
+            <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 font-semibold dark:bg-slate-800">ml/reports/EXPERIMENTS.md</code>
+            {t('dashboard.aboutText2b')}
+            <Link to="/methodology" className="font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300">
+              {t('dashboard.methodLink')}
             </Link>
-            {isBn ? '।' : '.'}
+            {t('dashboard.aboutText2c')}
           </p>
         </section>
       </div>
 
       <section className="animate-fade-up-2">
-        <h2 className="mb-3 font-display text-lg font-bold text-slate-900">Recent analyses</h2>
+        <h2 className="mb-3 font-display text-lg font-bold text-slate-900 dark:text-slate-100">{t('dashboard.recentTitle')}</h2>
         {recent.length === 0 ? (
-          <EmptyState title="No recent analyses" message="Analyze a news article to see it here." action={<PrimaryLink to="/analyze">Analyze news →</PrimaryLink>} />
+          <EmptyState title={t('dashboard.emptyTitle')} message={t('dashboard.emptyMsg')} action={<PrimaryLink to="/analyze">{t('dashboard.cta')}</PrimaryLink>} />
         ) : (
           <HistoryTable items={recent} />
         )}

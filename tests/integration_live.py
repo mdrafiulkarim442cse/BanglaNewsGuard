@@ -161,8 +161,18 @@ def run_cases(frontend_base, backend_base, mode):
     check("statistics total == 4, fake+real == 4", status == 200 and stats.get("total_analyses") == 4
           and stats.get("fake_like", 0) + stats.get("real_like", 0) == 4, str(stats))
     if created_ids:
+        # v1.0 gap §11: headline and content are stored in separate
+        # columns. created_ids[0] is the headline-only case, so its
+        # stored content is "" (not the headline concatenated into it);
+        # created_ids[2] is headline+content and must round-trip both.
         status, _, item = _req(frontend_base, "GET", f"/api/history/{created_ids[0]}")
-        check("history item detail returns full content", status == 200 and item.get("content"), f"HTTP {status}")
+        check("history item detail stores headline/content separately (headline-only)",
+              status == 200 and item.get("headline") == HEADLINE_ONLY and item.get("content") == "",
+              f"HTTP {status}")
+        status, _, item2 = _req(frontend_base, "GET", f"/api/history/{created_ids[2]}")
+        check("history item detail returns full content (headline + content)",
+              status == 200 and item2.get("headline") == BOTH_HEADLINE and item2.get("content") == BOTH_CONTENT,
+              f"HTTP {status}")
         status, _, _ = _req(frontend_base, "DELETE", f"/api/history/{created_ids[0]}")
         check("delete history item -> 204", status == 204, f"HTTP {status}")
         status, _, hist = _req(frontend_base, "GET", "/api/history")

@@ -152,7 +152,7 @@ def analyze_news(headline: str = "", content: str = "") -> dict:
                 record = save_analysis(
                     session,
                     headline=headline or None,
-                    content=" ".join(p for p in [headline, content] if p),
+                    content=content or "",
                     prediction_result=result,
                 )
                 history_id = record.id

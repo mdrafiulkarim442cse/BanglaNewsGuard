@@ -1,0 +1,17 @@
+{
+  "academic_context": "Daffodil International University — CSE Final Year Design Project",
+  "copyright": "© 2026 Md. Rafiul Karim. All rights reserved.",
+  "credit": "Designed & Developed by Md. Rafiul Karim",
+  "dataset": {
+    "doi": "10.17632/c6hf7g5f3t.3",
+    "license": "CC BY 4.0",
+    "name": "BanglaFakeNews2025",
+    "source": "Mendeley Data",
+    "url": "https://data.mendeley.com/datasets/c6hf7g5f3t/3",
+    "version": "v3"
+  },
+  "description": "A Machine Learning-Based Bangla Fake News Detection System.",
+  "developer": "Md. Rafiul Karim",
+  "project": "BanglaNewsGuard",
+  "version": "1.0.0"
+}

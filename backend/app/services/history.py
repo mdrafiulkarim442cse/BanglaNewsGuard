@@ -1,13 +1,26 @@
 """SQLite history operations. No prediction logic lives here."""
 from __future__ import annotations
 
+import json
+
 from sqlalchemy import func
 
 from ..models import AnalysisRecord
 
 
+def _to_json(value) -> str | None:
+    try:
+        return json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return None
+
+
 def save_analysis(session, *, headline, content, prediction_result) -> AnalysisRecord:
     relation = prediction_result.get("relation") or {}
+    uncertainty = prediction_result.get("uncertainty") or {}
+    statuses = uncertainty.get("prediction_statuses") or []
+    if isinstance(statuses, str):
+        statuses = [statuses]
     record = AnalysisRecord(
         headline=headline,
         content=content or "",
@@ -20,6 +33,18 @@ def save_analysis(session, *, headline, content, prediction_result) -> AnalysisR
         relation_prediction=relation.get("prediction"),
         relation_display_label=relation.get("display_label"),
         relation_score=relation.get("model_score"),
+        relation_model_version=prediction_result.get("relation_model_version"),
+        prediction_status=(
+            uncertainty.get("prediction_status")
+            or prediction_result.get("prediction_status")
+        ),
+        prediction_statuses=_to_json(statuses) if statuses else None,
+        explanation_summary_en=prediction_result.get("explanation_summary_en"),
+        explanation_summary_bn=prediction_result.get("explanation_summary_bn"),
+        explanation_data=_to_json({
+            "fake_real": prediction_result.get("explanation_fake_real"),
+            "relation": prediction_result.get("explanation_relation"),
+        }),
     )
     session.add(record)
     session.commit()

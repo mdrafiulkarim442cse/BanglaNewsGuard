@@ -11,5 +11,5 @@
     "setup": "node scripts/cli.mjs setup",
     "test": "node scripts/cli.mjs test"
   },
-  "version": "0.2.0"
+  "version": "1.0.0"
 }

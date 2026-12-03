@@ -23,7 +23,7 @@ era — superseded by the completion report where it conflicts),
 Title-defense & final-defense packages: [`docs/title-defense/`](docs/title-defense/),
 [`docs/final-defense/`](docs/final-defense/).
 
-## Status — 2026-12-03 (version 0.2.0-upgrade, Reliability, Leak-Free Calibration & Explainability)
+## Status — 2026-12-03 (version 1.0.0, Reliability, Leak-Free Calibration & Explainability)
 
 **Complete for local CPU use.** The real dataset is preserved unmodified in `data/raw/`, leak-free 3-way calibrated production (`fake-real-v3-sigmoid`) and paired relation (`relation-paired-v2`) models are trained and verified, and full audit/evaluation/UI/test upgrades are complete.
 
@@ -247,20 +247,11 @@ on Vercel (ephemeral `/tmp` filesystem). Full details:
 
 ## Tests — 2026-12-03 (see `TEST-REPORT.md`)
 
-- Unit tests: **42 passed** (`pytest backend/tests/test_api.py
-  tests/test_ml_pipeline.py tests/test_explainability.py tests/test_relation_stress.py tests/test_ultimate_verification.py tests/test_sample_loader.py`).
-- Live integration (`python scripts/run_integration_tests.py`):
-  no-model mode `14` passed, real-model mode `30` passed (`44` total) — including
-  headline-only, content-only, headline+content, real fake article,
-  `GET /api/samples/status` (`2,000` Fake + `2,000` Real), alternating
-  `Fake -> Real -> Fake -> Real` sample draws, and sample-to-`/api/analyze` round-trip.
-- Browser checks (Playwright Chromium, 390×844 mobile + 1280×860
-  desktop): **17 passed**, including alternating sample loader (`Load Sample` ->
-  `Next Sample` 4-click Fake/Real sequence + page refresh + Predict with separate
-  Ground Truth card), Bangla/English toggle, `prediction_status` OOV + short-input
-  warnings, non-overwriting lexical overlap card, Methodology, Limitations, References,
-  Dashboard, History Clear, and 0 JS errors.
-- **Total: 103 passed, 0 failed** (`0` lint warnings, `0` build warnings).
+- Unit tests: **58 passed** (`pytest backend/tests/test_api.py backend/tests/test_history_relation.py tests/test_ml_pipeline.py tests/test_explainability.py tests/test_relation_stress.py tests/test_ultimate_verification.py tests/test_sample_loader.py tests/test_calibration_and_leakage.py`).
+- Live integration (`python scripts/run_integration_tests.py`): no-model mode `14` passed, real-model mode `31` passed (`45` total) — including headline-only, content-only, headline+content, real fake article, `GET /api/samples/status` (`2,000` Fake + `2,000` Real), alternating `Fake -> Real -> Fake -> Real` sample draws, sample-to-`/api/analyze` round-trip, and separate headline/content history detail.
+- Frontend tests (Vitest, `npx vitest run`): **32 passed** (4 test files: component rendering, language switch + English-title policy, theme persistence, routing/navigation).
+- Browser checks (Playwright Chromium): **not yet run** — 8 real E2E tests exist in `tests/e2e/` but have not been executed (no Chromium installed yet); see `tests/e2e/README.md`. No Playwright result is claimed.
+- **Total: 135 passed, 0 failed** (`0` lint warnings, `0` build warnings).
 
 ## MCP server (for AI assistants)
 

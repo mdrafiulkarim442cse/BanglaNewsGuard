@@ -6,7 +6,7 @@ const LIMITATIONS = [
   {
     code: 'L1',
     status: 'DATASET-INTRINSIC · NEEDS NEW HUMAN-LABELLED DATA',
-    tone: 'border-rose-200 bg-rose-50/70 text-rose-950',
+    tone: 'border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100',
     titleBn: 'অদেখা প্রকাশকের ক্ষেত্রে সাধারণীকরণ ঘাটতি',
     titleEn: 'Unseen-Publisher Generalization Gap',
     stat: '95.11% Random -> 29.17% Grouped · 50.51% Pooled OOF',
@@ -18,7 +18,7 @@ const LIMITATIONS = [
   {
     code: 'L2',
     status: 'MITIGATED · NEEDS NEW HUMAN-LABELLED DATA',
-    tone: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
+    tone: 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100',
     titleBn: 'শিরোনাম–সংবাদ সামঞ্জস্য (Paired Model + ৩-স্তর ট্রায়াজ)',
     titleEn: 'Relation–Label Confounding (Paired Model + 3-State Triage)',
     stat: 'Paired 98.62% Random · 96.5% Swapped Real Flagged',
@@ -30,7 +30,7 @@ const LIMITATIONS = [
   {
     code: 'L3',
     status: 'MITIGATED',
-    tone: 'border-indigo-200 bg-indigo-50/70 text-indigo-950',
+    tone: 'border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/70 text-indigo-950 dark:text-indigo-100',
     titleBn: 'সংবাদের দৈর্ঘ্যের বড় পার্থক্য (Length-Only 82.96% ও স্বল্প-দৈর্ঘ্য সতর্কতা)',
     titleEn: 'Article Length Disparity (Diagnosed at 82.96% & <25w Guard)',
     stat: 'Median 250 Real vs. 53 Fake · Guard <25 words',
@@ -42,7 +42,7 @@ const LIMITATIONS = [
   {
     code: 'L4',
     status: 'FIXED',
-    tone: 'border-sky-200 bg-sky-50/70 text-sky-950',
+    tone: 'border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/60 text-sky-950 dark:text-sky-100',
     titleBn: 'ডুপ্লিকেট লিকেজ, ৩-ধাপ নিরপেক্ষ ক্যালিব্রেশন ও ২০২৬-১২-১৮ তারিখ অসঙ্গতি',
     titleEn: 'Duplicate Leakage, Leak-Free Calibration & 2026-12-18 Anomaly',
     stat: '3-Way Disjoint Cal · Platt ECE 0.1065 -> 0.0181',
@@ -54,7 +54,7 @@ const LIMITATIONS = [
   {
     code: 'L5',
     status: 'OUTSIDE SCOPE',
-    tone: 'border-violet-200 bg-violet-50/70 text-violet-950',
+    tone: 'border-violet-200 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/70 text-violet-950 dark:text-violet-100',
     titleBn: 'তথ্য যাচাই নয় এবং হালকা CPU মডেল',
     titleEn: 'Not Fact Verification & Lightweight CPU Trade-off',
     stat: 'TF-IDF + LogReg (No GPU / No External Fact DB)',
@@ -66,29 +66,23 @@ const LIMITATIONS = [
 ]
 
 export default function Limitations() {
-  const { lang } = useLang()
+  const { lang, t } = useLang()
   const isBn = lang === 'bn'
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        eyebrow={isBn ? 'স্বচ্ছতা ও সীমাবদ্ধতা' : 'Transparency & Caveats'}
-        title={isBn ? 'প্রজেক্টের সীমাবদ্ধতা ও সততার ঘোষণা' : 'Project Limitations, Statuses & Boundaries'}
-        subtitle={
-          isBn
-            ? 'প্রতিটি সীমাবদ্ধতার প্রকৃত অবস্থা (FIXED / MITIGATED / DATASET-INTRINSIC / OUTSIDE SCOPE) ও পরিমাপকৃত প্রমাণ।'
-            : 'Strict empirical accounting classifying what is FIXED, MITIGATED, DATASET-INTRINSIC, NEEDS NEW HUMAN-LABELLED DATA, or OUTSIDE SCOPE.'
-        }
+        eyebrow="Transparency & Caveats"
+        title="Project Limitations, Statuses & Boundaries"
+        subtitle={t('limitations.subtitle')}
       />
 
-      <div className="rounded-3xl border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-6 text-amber-950 shadow-sm">
+      <div className="rounded-3xl border border-amber-300 dark:border-amber-700 bg-gradient-to-r from-amber-50 dark:from-amber-950/60 to-orange-50 dark:to-orange-950/60 p-6 text-amber-950 dark:text-amber-100 shadow-sm dark:border-amber-800 dark:from-amber-950/60 dark:to-orange-950/40 dark:text-amber-100">
         <p className="font-display text-base font-bold">
-          {isBn ? 'গুরুত্বপূর্ণ সতর্কবার্তা' : 'Critical Non-Verification Notice'}
+          Critical Non-Verification Notice
         </p>
         <p className="mt-2 text-sm leading-relaxed">
-          {isBn
-            ? 'এটি একটি স্বয়ংক্রিয় Machine Learning মডেলের পূর্বাভাস। এটি সংবাদটির সত্যতা স্বাধীনভাবে যাচাই করার প্রমাণ নয়। গুরুত্বপূর্ণ তথ্য গ্রহণের আগে নির্ভরযোগ্য উৎস থেকে যাচাই করুন।'
-            : 'This result is an automated machine learning prediction. It is not independent verification of the news claim. Always consult reliable sources before accepting important information as true.'}
+          {t('limitations.noticeText')}
         </p>
       </div>
 
@@ -96,12 +90,14 @@ export default function Limitations() {
         {LIMITATIONS.map((item) => (
           <section key={item.code} className={`rounded-3xl border p-6 shadow-sm ${item.tone}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Card titles stay in English in both modes (English-title policy);
+                  the body text below is translated via bodyBn / bodyEn. */}
               <h2 className="font-display text-lg font-bold">
-                {item.code} · {isBn ? item.titleBn : item.titleEn}
+                {item.code} · {item.titleEn}
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white">{item.status}</span>
-                <span className="chip bg-white/80 text-slate-800">{item.stat}</span>
+                <span className="chip bg-white/80 text-slate-800 dark:text-slate-200">{item.stat}</span>
               </div>
             </div>
             <p className="mt-2.5 text-sm leading-relaxed opacity-90">
@@ -113,10 +109,10 @@ export default function Limitations() {
 
       <div className="flex flex-wrap gap-3 pt-2">
         <Link to="/methodology" className="btn-primary">
-          {isBn ? 'মডেল মেট্রিক্স দেখুন →' : 'View Measured Metrics →'}
+          {t('limitations.viewMetrics')}
         </Link>
         <Link to="/references" className="btn-ghost">
-          {isBn ? 'তথ্যসূত্র দেখুন' : 'View References'}
+          {t('limitations.viewReferences')}
         </Link>
       </div>
     </div>

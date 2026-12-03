@@ -21,8 +21,8 @@ export function Icon({ name, className = 'h-5 w-5' }) {
 
 export function LoadingSpinner({ label = 'Loading…' }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-10 text-slate-500" role="status" aria-live="polite">
-      <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-indigo-200 border-t-indigo-600" aria-hidden="true" />
+    <div className="flex items-center justify-center gap-3 py-10 text-slate-500 dark:text-slate-400" role="status" aria-live="polite">
+      <span className="h-6 w-6 animate-spin rounded-full border-[3px] border-indigo-200 dark:border-indigo-800 border-t-indigo-600" aria-hidden="true" />
       <span className="text-sm font-medium">{label}</span>
     </div>
   )
@@ -30,8 +30,8 @@ export function LoadingSpinner({ label = 'Loading…' }) {
 
 export function ErrorBanner({ title, message, onRetry }) {
   return (
-    <div className="flex gap-3 rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-4 text-red-800 shadow-sm animate-fade-up" role="alert">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-600/10 text-red-600"><Icon name="alert" className="h-5 w-5" /></span>
+    <div className="flex gap-3 rounded-2xl border border-red-200 dark:border-red-800 bg-gradient-to-r from-red-50 dark:from-red-950/60 to-rose-50 dark:to-rose-950/60 p-4 text-red-800 dark:text-red-200 shadow-sm animate-fade-up" role="alert">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-600/10 text-red-600 dark:text-red-400"><Icon name="alert" className="h-5 w-5" /></span>
       <div className="min-w-0">
         <p className="font-semibold">{title}</p>
         <p className="mt-1 text-sm">{message}</p>
@@ -48,9 +48,9 @@ export function ErrorBanner({ title, message, onRetry }) {
 export function EmptyState({ title, message, action }) {
   return (
     <div className="card p-10 text-center">
-      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 text-indigo-600"><Icon name="search" className="h-7 w-7" /></span>
-      <p className="mt-4 font-display text-lg font-bold text-slate-900">{title}</p>
-      <p className="mt-1 text-sm text-slate-500">{message}</p>
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-violet-100 text-indigo-600 dark:text-indigo-400"><Icon name="search" className="h-7 w-7" /></span>
+      <p className="mt-4 font-display text-lg font-bold text-slate-900 dark:text-slate-100">{title}</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{message}</p>
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   )
@@ -60,25 +60,25 @@ const TONES = {
   indigo: {
     bar: 'from-indigo-500 to-violet-500',
     icon: 'from-indigo-600 to-violet-600 text-white shadow-indigo-600/30',
-    chip: 'bg-indigo-50 text-indigo-700',
+    chip: 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300',
     label: 'Total',
   },
   rose: {
     bar: 'from-rose-500 to-orange-400',
     icon: 'from-rose-600 to-orange-500 text-white shadow-rose-600/30',
-    chip: 'bg-rose-50 text-rose-700',
+    chip: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300',
     label: 'Fake-like',
   },
   emerald: {
     bar: 'from-emerald-500 to-teal-400',
     icon: 'from-emerald-600 to-teal-500 text-white shadow-emerald-600/30',
-    chip: 'bg-emerald-50 text-emerald-700',
+    chip: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
     label: 'Real-like',
   },
   slate: {
     bar: 'from-slate-500 to-slate-400',
     icon: 'from-slate-600 to-slate-500 text-white shadow-slate-600/30',
-    chip: 'bg-slate-100 text-slate-700',
+    chip: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200',
     label: 'Total',
   },
 }
@@ -90,9 +90,9 @@ export function StatCard({ label, value, sub, tone = 'indigo', icon = 'chart' })
       <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.bar}`} aria-hidden="true" />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-slate-500">{label}</p>
-          <p className="mt-2 font-display text-4xl font-extrabold tracking-tight text-slate-900">{value}</p>
-          {sub && <p className="mt-1 truncate text-sm text-slate-500" title={sub}>{sub}</p>}
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+          <p className="mt-2 font-display text-4xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">{value}</p>
+          {sub && <p className="mt-1 truncate text-sm text-slate-500 dark:text-slate-400" title={sub}>{sub}</p>}
         </div>
         <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${t.icon} shadow-lg`}><Icon name={icon} className="h-6 w-6" /></span>
       </div>
@@ -115,16 +115,16 @@ function clampBarWidth(value) {
 }
 
 export function ConfidenceBar({ score }) {
-  if (score == null) return <p className="text-sm text-slate-500">Model score not available.</p>
+  if (score == null) return <p className="text-sm text-slate-500 dark:text-slate-400">Model score not available.</p>
   const ariaPct = Math.min(99, Math.max(1, Math.round(score * 100)))
   const widthPct = clampBarWidth(score)
   return (
     <div>
       <div className="flex justify-between text-sm font-semibold">
-        <span className="text-slate-700">Model confidence (capped at 99.9%)</span>
-        <span className="font-display text-indigo-700" data-testid="confidence-pct-label">{formatProbLabel(score)}</span>
+        <span className="text-slate-700 dark:text-slate-200">Model confidence (capped at 99.9%)</span>
+        <span className="font-display text-indigo-700 dark:text-indigo-300" data-testid="confidence-pct-label">{formatProbLabel(score)}</span>
       </div>
-      <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-slate-200/80" role="progressbar" aria-valuenow={ariaPct} aria-valuemin="0" aria-valuemax="100" aria-label="Model confidence">
+      <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700" role="progressbar" aria-valuenow={ariaPct} aria-valuemin="0" aria-valuemax="100" aria-label="Model confidence">
         <div className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500 transition-all duration-700" style={{ width: `${widthPct}%` }}>
           <span className="animate-shimmer absolute inset-0" aria-hidden="true" />
         </div>
@@ -138,10 +138,10 @@ function ProbabilityBar({ label, value, gradient }) {
   return (
     <div>
       <div className="flex justify-between text-sm font-semibold">
-        <span className="text-slate-700">{label}</span>
-        <span className="font-display text-slate-900">{formatProbLabel(value)}</span>
+        <span className="text-slate-700 dark:text-slate-200">{label}</span>
+        <span className="font-display text-slate-900 dark:text-slate-100">{formatProbLabel(value)}</span>
       </div>
-      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-200/80">
+      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700">
         <div className={`h-full rounded-full bg-gradient-to-r ${gradient} transition-all duration-700`} style={{ width: `${widthPct}%` }} />
       </div>
     </div>
@@ -173,21 +173,21 @@ export function ResultCard({ result, modelName }) {
       </div>
       <div className="space-y-5 p-6 sm:p-7">
         <ConfidenceBar score={result.model_score} />
-        <div className="space-y-4 rounded-2xl bg-slate-50/80 p-4">
+        <div className="space-y-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/80 p-4">
           <ProbabilityBar label="P (Real) · সম্ভাব্য সত্য" value={probs.real} gradient="from-emerald-500 to-teal-400" />
           <ProbabilityBar label="P (Fake) · সম্ভাব্য ভুয়া" value={probs.fake} gradient="from-rose-500 to-orange-400" />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-2">
             {result.model_version && <span>Model version: <code className="font-mono">{result.model_version}</code></span>}
             {result.model_calibration_method && result.model_calibration_method !== 'none' && (
-              <span className="chip bg-indigo-50 text-indigo-700">
+              <span className="chip bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">
                 Calibrated: {result.model_calibration_method}
               </span>
             )}
           </div>
           {result.prediction_status && (
-            <span className={`chip ${result.prediction_status === 'Normal prediction' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+            <span className={`chip ${result.prediction_status === 'Normal prediction' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200' : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200'}`}>
               Status: {result.prediction_status}
             </span>
           )}
@@ -195,7 +195,7 @@ export function ResultCard({ result, modelName }) {
         {result.model_score != null && result.model_score >= 0.95 && (
           <div
             data-testid="extreme-confidence-note"
-            className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-950"
+            className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/70 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-950 dark:text-indigo-100"
           >
             <p className="font-semibold">
               নোট: উচ্চ স্কোর (৯৫%+) মানেই শতভাগ নিশ্চয়তা নয় — এটি কেবল প্রশিক্ষণ ডেটার শব্দ-প্যাটার্ন ও দৈর্ঘ্যের সাথে মিল নির্দেশ করে; অদেখা প্রকাশকের সংবাদেও উচ্চ স্কোর ভুল হতে পারে।
@@ -205,13 +205,13 @@ export function ResultCard({ result, modelName }) {
             </p>
           </div>
         )}
-        <p className="flex gap-2.5 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 text-sm leading-relaxed text-amber-900">
+        <p className="flex gap-2.5 rounded-2xl border border-amber-200 dark:border-amber-800 bg-gradient-to-r from-amber-50 dark:from-amber-950/60 to-orange-50 dark:to-orange-950/60 p-4 text-sm leading-relaxed text-amber-900 dark:text-amber-100">
           <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <span className="space-y-1">
             <span className="block font-semibold">
               এটি একটি স্বয়ংক্রিয় Machine Learning মডেলের পূর্বাভাস। এটি সংবাদটির সত্যতা স্বাধীনভাবে যাচাই করার প্রমাণ নয়। গুরুত্বপূর্ণ তথ্য গ্রহণের আগে নির্ভরযোগ্য উৎস থেকে যাচাই করুন।
             </span>
-            <span className="block text-xs text-amber-800">
+            <span className="block text-xs text-amber-800 dark:text-amber-200">
               {result.disclaimer || DISCLAIMER}{' '}
               {result.requires_verification !== false && 'Always consult reliable sources before accepting important information as true.'}
             </span>
@@ -225,8 +225,8 @@ export function ResultCard({ result, modelName }) {
 export function UncertaintyBanner({ uncertainty }) {
   if (!uncertainty?.uncertain) return null
   return (
-    <div className="flex gap-3 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-4 text-amber-900 shadow-sm animate-fade-up" role="alert">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-600/10 text-amber-700"><Icon name="alert" className="h-5 w-5" /></span>
+    <div className="flex gap-3 rounded-2xl border border-amber-300 dark:border-amber-700 bg-gradient-to-r from-amber-50 dark:from-amber-950/60 to-orange-50 dark:to-orange-950/60 p-4 text-amber-900 dark:text-amber-100 shadow-sm animate-fade-up" role="alert">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-600/10 text-amber-700 dark:text-amber-300"><Icon name="alert" className="h-5 w-5" /></span>
       <div>
         <p className="font-semibold">Caution: uncertain result — অনিশ্চিত ফলাফল</p>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed">
@@ -234,7 +234,7 @@ export function UncertaintyBanner({ uncertainty }) {
             <li key={r}>
               <span>{r}</span>
               {uncertainty.reasons_bn?.[idx] && (
-                <span className="block text-xs text-amber-800">{uncertainty.reasons_bn[idx]}</span>
+                <span className="block text-xs text-amber-800 dark:text-amber-200">{uncertainty.reasons_bn[idx]}</span>
               )}
             </li>
           ))}
@@ -249,8 +249,8 @@ export function RelationCard({ relation, mismatchWarning }) {
   if (!relation) {
     return (
       <div className="card p-6">
-        <h2 className="font-display text-lg font-bold text-slate-900">Headline–Content Consistency</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">Headline–Content Consistency</h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           The relation model is not loaded, so no consistency verdict is available for this analysis.
           The Fake/Real result above is unaffected.
         </p>
@@ -295,7 +295,7 @@ export function RelationCard({ relation, mismatchWarning }) {
         <ProbabilityBar label="P (Related) · সম্পর্কিত" value={probs.related} gradient="from-indigo-500 to-violet-400" />
         <ProbabilityBar label="P (Unrelated) · অসম্পর্কিত" value={probs.unrelated} gradient="from-amber-500 to-orange-400" />
         {relation.overlap?.sufficient_inputs && (
-          <div className="space-y-2 rounded-xl bg-slate-50 px-3.5 py-3 text-xs text-slate-700">
+          <div className="space-y-2 rounded-xl bg-slate-50 dark:bg-slate-800 px-3.5 py-3 text-xs text-slate-700 dark:text-slate-200">
             <div>
               Lexical overlap score: <strong>{overlapScore != null ? `${Math.round(overlapScore * 100)}%` : '—'}</strong>
               {' · '}<strong>{Math.round((relation.overlap.word_overlap || 0) * 100)}%</strong> words
@@ -309,31 +309,31 @@ export function RelationCard({ relation, mismatchWarning }) {
             {(matchedTerms.length > 0 || missingTerms.length > 0) && (
               <div className="grid gap-2 pt-1 sm:grid-cols-2">
                 <div>
-                  <span className="font-semibold text-emerald-700">Matched headline terms:</span>{' '}
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">Matched headline terms:</span>{' '}
                   <span>{matchedTerms.length ? matchedTerms.join(', ') : 'None'}</span>
                 </div>
                 <div>
-                  <span className="font-semibold text-amber-800">Unmatched headline terms:</span>{' '}
+                  <span className="font-semibold text-amber-800 dark:text-amber-200">Unmatched headline terms:</span>{' '}
                   <span>{missingTerms.length ? missingTerms.join(', ') : 'None'}</span>
                 </div>
               </div>
             )}
             {(matchedDigits.length > 0 || missingDigits.length > 0) && (
-              <div className="text-[11px] text-slate-600">
+              <div className="text-[11px] text-slate-600 dark:text-slate-300">
                 {matchedDigits.length > 0 && <span className="mr-3"><strong>Matched numbers:</strong> {matchedDigits.join(', ')}</span>}
-                {missingDigits.length > 0 && <span className="text-amber-800"><strong>Unmatched numbers:</strong> {missingDigits.join(', ')}</span>}
+                {missingDigits.length > 0 && <span className="text-amber-800 dark:text-amber-200"><strong>Unmatched numbers:</strong> {missingDigits.join(', ')}</span>}
               </div>
             )}
           </div>
         )}
         {(relation.assessment_reason_bn || relation.assessment_reason) && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs leading-relaxed text-slate-700">
-            {relation.assessment_reason_bn && <p className="font-medium text-slate-900">{relation.assessment_reason_bn}</p>}
-            {relation.assessment_reason && <p className="mt-1 text-slate-600">{relation.assessment_reason}</p>}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 p-3.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+            {relation.assessment_reason_bn && <p className="font-medium text-slate-900 dark:text-slate-100">{relation.assessment_reason_bn}</p>}
+            {relation.assessment_reason && <p className="mt-1 text-slate-600 dark:text-slate-300">{relation.assessment_reason}</p>}
           </div>
         )}
         {warnActive && (
-          <div className="flex gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950" role="alert">
+          <div className="flex gap-2.5 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 p-3.5 text-xs leading-relaxed text-amber-950 dark:text-amber-100" role="alert">
             <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div>
               <p className="font-bold">Possible Headline–Content Mismatch Warning</p>
@@ -342,7 +342,7 @@ export function RelationCard({ relation, mismatchWarning }) {
             </div>
           </div>
         )}
-        <p className="text-xs leading-relaxed text-slate-500">
+        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
           Lexical &amp; morphological stem overlap captures word/root consistency only — paraphrased headlines or synonyms can still match in meaning without exact word overlap, and Relatedness never proves factual truth.
         </p>
       </div>
@@ -356,28 +356,28 @@ export function ExplanationCard({ title, explanation, note }) {
   const towards = features.filter((f) => f.direction === 'towards_predicted')
   const against = features.filter((f) => f.direction === 'against_predicted')
   const Chip = ({ f, tone }) => (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold ${tone === 'for' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`} title={`contribution ${f.contribution}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold ${tone === 'for' ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200' : 'border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200'}`} title={`contribution ${f.contribution}`}>
       {f.token}
       <span className="text-xs font-medium opacity-70">{f.contribution > 0 ? '+' : ''}{f.contribution.toFixed(3)}</span>
     </span>
   )
   return (
     <section className="card p-6">
-      <h2 className="font-display text-lg font-bold text-slate-900">{title}</h2>
-      <p className="mt-2 text-sm leading-relaxed text-slate-600">{note}</p>
+      <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">{title}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{note}</p>
       {towards.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Pushed toward this prediction</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Pushed toward this prediction</p>
           <div className="mt-2 flex flex-wrap gap-2">{towards.map((f) => <Chip key={f.token} f={f} tone="for" />)}</div>
         </div>
       )}
       {against.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-rose-700">Pushed against this prediction</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">Pushed against this prediction</p>
           <div className="mt-2 flex flex-wrap gap-2">{against.map((f) => <Chip key={f.token} f={f} tone="against" />)}</div>
         </div>
       )}
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
         Contributions are TF-IDF value × Logistic Regression coefficient for each word — an exact
         description of what the linear model did, not factual evidence about the news.
       </p>
@@ -388,26 +388,26 @@ export function ExplanationCard({ title, explanation, note }) {
 export function ModelStatusBanner({ health, error }) {
   if (error) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 px-4 py-3.5 text-sm text-red-800 shadow-sm" role="alert">
-        <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+      <div className="flex items-start gap-3 rounded-2xl border border-red-200 dark:border-red-800 bg-gradient-to-r from-red-50 dark:from-red-950/60 to-rose-50 dark:to-rose-950/60 px-4 py-3.5 text-sm text-red-800 dark:text-red-200 shadow-sm" role="alert">
+        <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
         <p><strong>Backend unavailable.</strong> {error} Start the FastAPI server on 127.0.0.1:8000 and refresh.</p>
       </div>
     )
   }
   if (health && !health.model_loaded) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-4 py-3.5 text-sm text-amber-900 shadow-sm" role="alert">
+      <div className="flex items-start gap-3 rounded-2xl border border-amber-200 dark:border-amber-800 bg-gradient-to-r from-amber-50 dark:from-amber-950/60 to-orange-50 dark:to-orange-950/60 px-4 py-3.5 text-sm text-amber-900 dark:text-amber-100 shadow-sm" role="alert">
         <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <p>
           <strong>Model not loaded.</strong> The backend is running, but no trained model was found.
-          Train it with <code className="rounded bg-amber-100 px-1 font-semibold">python -m ml.experiments</code> (needs the BanglaFakeNews2025 dataset in <code className="rounded bg-amber-100 px-1 font-semibold">data/raw/</code>), then restart the backend. Analysis is unavailable until then.
+          Train it with <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 font-semibold">python -m ml.experiments</code> (needs the BanglaFakeNews2025 dataset in <code className="rounded bg-amber-100 dark:bg-amber-900/50 px-1 font-semibold">data/raw/</code>), then restart the backend. Analysis is unavailable until then.
         </p>
       </div>
     )
   }
   if (health?.model_loaded) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3.5 text-sm text-emerald-900 shadow-sm">
+      <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-gradient-to-r from-emerald-50 dark:from-emerald-950/60 to-teal-50 dark:to-teal-950/60 px-4 py-3.5 text-sm text-emerald-900 dark:text-emerald-100 shadow-sm">
         <span className="relative mt-1.5 flex h-2.5 w-2.5 shrink-0">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
@@ -427,8 +427,8 @@ export function PageHeader({ title, subtitle, action, eyebrow }) {
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4 animate-fade-up">
       <div>
         {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-        <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl leading-relaxed text-slate-600">{subtitle}</p>}
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl leading-relaxed text-slate-600 dark:text-slate-300">{subtitle}</p>}
       </div>
       {action}
     </div>

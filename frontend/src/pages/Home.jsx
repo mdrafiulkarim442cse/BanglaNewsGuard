@@ -100,10 +100,10 @@ export default function Home() {
               <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/30">
                 <Icon name={s.icon} className="h-6 w-6" />
               </span>
-              <h2 className="relative mt-4 font-display text-lg font-bold text-slate-900">
+              <h2 className="relative mt-4 font-display text-lg font-bold text-slate-900 dark:text-slate-100">
                 <span className="text-gradient">{s.n}</span> · {t(s.titleKey)}
               </h2>
-              <p className="relative mt-2 text-sm leading-relaxed text-slate-600">{t(s.textKey)}</p>
+              <p className="relative mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t(s.textKey)}</p>
               {i < STEPS.length - 1 && (
                 <span className="absolute right-4 top-1/2 hidden text-2xl font-bold text-indigo-200 md:block" aria-hidden="true">→</span>
               )}
@@ -113,14 +113,14 @@ export default function Home() {
       </section>
 
       {/* Limits */}
-      <section className="animate-fade-up-3 relative overflow-hidden rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 p-6 shadow-sm sm:p-7">
+      <section className="animate-fade-up-3 relative overflow-hidden rounded-3xl border border-amber-200 dark:border-amber-800 bg-gradient-to-r from-amber-50 dark:from-amber-950/60 via-orange-50 dark:via-orange-950/60 to-amber-50 p-6 shadow-sm sm:p-7">
         <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-amber-400/20 blur-2xl" aria-hidden="true" />
         <div className="relative flex gap-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30">
             <Icon name="alert" className="h-6 w-6" />
           </span>
           <div>
-            <h2 className="font-display text-lg font-bold text-amber-950">{t('home.limits.title')}</h2>
+            <h2 className="font-display text-lg font-bold text-amber-950 dark:text-amber-100">{t('home.limits.title')}</h2>
             <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-amber-900/80">
               {t('home.limits.text')}
             </p>

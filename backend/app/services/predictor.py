@@ -20,7 +20,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ml.predict_v2 import predict_all  # noqa: E402
+from ml.explain import (  # noqa: E402
+    assess_relation_triage,
+    compute_headline_content_overlap,
+    explain_prediction,
+)
+from ml.predict_v2 import _is_paired_pipeline, _label_block, predict_all  # noqa: E402
+from ml.preprocess import clean_bangla_text, combine_text  # noqa: E402
 
 logger = logging.getLogger("banglanewsguard.predictor")
 
@@ -125,3 +131,74 @@ class Predictor:
             result["relation_model"] = self.model_name
             result["relation_model_version"] = self.relation_model_version
         return result
+
+    def predict_relation(self, headline: str | None, content: str | None) -> dict:
+        """Return the relation-only analysis for POST /api/relation.
+
+        Runs only the headline-content relation model plus the lexical
+        overlap / triage logic from ml.predict_v2, so it works even
+        when the Fake/Real model is unavailable. Raises
+        ModelNotLoadedError when no relation model is loaded and
+        ValueError on empty input -- never fabricates a verdict.
+        """
+        if not self.relation_loaded or self.relation_model is None:
+            raise ModelNotLoadedError(
+                "The relation model is not available. Train the model "
+                "first (python -m ml.experiments) and restart the backend."
+            )
+        text = combine_text(headline, content)
+        if not text:
+            raise ValueError("Provide a headline or article content (or both).")
+
+        overlap = compute_headline_content_overlap(headline, content)
+        lexical_overlap_score = overlap.get("lexical_overlap_score")
+        mismatch_warning_obj = {
+            "triggered": bool(overlap.get("possible_mismatch_warning")),
+            "lexical_overlap_score": lexical_overlap_score,
+            "overlap_threshold": overlap.get("overlap_threshold"),
+            "word_overlap": overlap.get("word_overlap"),
+            "stem_overlap": overlap.get("stem_overlap"),
+            "char3_overlap": overlap.get("char3_overlap"),
+            "matched_terms": overlap.get("matched_terms", []),
+            "missing_terms": overlap.get("missing_terms", []),
+            "matched_digits": overlap.get("matched_digits", []),
+            "missing_digits": overlap.get("missing_digits", []),
+            "message": overlap.get("warning_message", ""),
+            "message_bn": overlap.get("warning_message_bn", ""),
+        }
+
+        rel_input = (
+            {"headline": clean_bangla_text(headline or ""), "content": clean_bangla_text(content or "")}
+            if _is_paired_pipeline(self.relation_model)
+            else text
+        )
+        relation = _label_block(
+            self.relation_model,
+            rel_input,
+            {1: "related", 0: "unrelated"},
+            {1: "related", 0: "unrelated"},
+        )
+        relation_model_prediction = relation["prediction"]
+        relation["display_label"] = "সম্পর্কিত" if relation["label"] == 1 else "অসম্পর্কিত"
+        relation["relation_model_prediction"] = relation_model_prediction
+        relation["lexical_overlap_score"] = lexical_overlap_score
+        relation["possible_mismatch_warning"] = bool(overlap.get("possible_mismatch_warning"))
+        relation["overlap"] = overlap
+        relation["mismatch_guard_triggered"] = bool(overlap.get("possible_mismatch_warning"))
+        explanation_rel = explain_prediction(self.relation_model, rel_input)
+
+        triage = assess_relation_triage(relation, overlap)
+        relation.update(triage)
+
+        return {
+            "relation": relation,
+            "relation_model": self.model_name,
+            "relation_model_version": self.relation_model_version,
+            "relation_model_prediction": relation_model_prediction,
+            "lexical_overlap_score": lexical_overlap_score,
+            "possible_mismatch_warning": mismatch_warning_obj,
+            "explanation_relation": explanation_rel,
+            "requires_verification": True,
+            "disclaimer": DISCLAIMER,
+            "headline": headline,
+        }

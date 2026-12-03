@@ -122,6 +122,24 @@ class AnalyzeResponse(BaseModel):
     uncertainty_warning: Optional[Uncertainty] = None
 
 
+class RelationResponse(BaseModel):
+    """Standalone relation-analysis result (POST /api/relation).
+
+    Mirrors the relation block of AnalyzeResponse; no Fake/Real
+    prediction and no history record are produced here.
+    """
+    relation: RelationResult
+    relation_model: Optional[str] = None
+    relation_model_version: Optional[str] = None
+    relation_model_prediction: Optional[str] = None
+    lexical_overlap_score: Optional[float] = None
+    possible_mismatch_warning: Optional[MismatchWarning] = None
+    explanation_relation: Optional[Explanation] = None
+    requires_verification: bool = True
+    disclaimer: str
+    headline: Optional[str] = None
+
+
 class ModelMetricsResponse(BaseModel):
     status: Literal["ok", "no_model"]
     models: dict
@@ -138,6 +156,14 @@ class HistoryItem(BaseModel):
     model_score: Optional[float] = None
     model_version: Optional[str] = None
     created_at: datetime
+    # Stored since the v1.0 gap-closing (§11). Rows written before these
+    # columns existed read back as None / [] — never fabricated.
+    prediction_status: Optional[str] = None
+    prediction_statuses: list[str] = []
+    relation_model_version: Optional[str] = None
+    explanation_summary_en: Optional[str] = None
+    explanation_summary_bn: Optional[str] = None
+    explanation: Optional[dict] = None
 
 
 class HistoryResponse(BaseModel):

@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import { LoadingSpinner } from './components/ui'
 import Home from './pages/Home'
 import { LanguageProvider } from './i18n'
+import { ThemeProvider } from './theme'
 
 const Analyzer = lazy(() => import('./pages/Analyzer'))
 const Result = lazy(() => import('./pages/Result'))
@@ -13,6 +14,7 @@ const References = lazy(() => import('./pages/References'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const History = lazy(() => import('./pages/History'))
 const About = lazy(() => import('./pages/About'))
+const Settings = lazy(() => import('./pages/Settings'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
 function ScrollToTop() {
@@ -25,8 +27,9 @@ function ScrollToTop() {
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <BrowserRouter>
+    <ThemeProvider>
+      <LanguageProvider>
+        <BrowserRouter>
         <ScrollToTop />
         <Suspense fallback={<LoadingSpinner label="Loading page…" />}>
           <Routes>
@@ -40,11 +43,13 @@ export default function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/history" element={<History />} />
               <Route path="/about" element={<About />} />
+              <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
         </Suspense>
       </BrowserRouter>
     </LanguageProvider>
+    </ThemeProvider>
   )
 }

@@ -6,6 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="BanglaNewsGuard — Bangla fake news detection using a trained TF-IDF + Logistic Regression model." />
     <title>BanglaNewsGuard — Bangla Fake News Detection</title>
+    <script>
+      // Apply the saved theme (or OS preference) before first paint so
+      // there is no light/dark flash on load. Mirrors src/theme.jsx.
+      (function () {
+        try {
+          var stored = localStorage.getItem('bng-theme');
+          var dark = stored === 'dark' || (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) { /* ignore — light theme is the fallback */ }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
