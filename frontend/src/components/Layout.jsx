@@ -63,13 +63,12 @@ export default function Layout() {
             onClick={() => setMobileNavOpen(false)}
             className="group flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-[#F0F4F8] dark:hover:bg-[#1A2B42]"
           >
-            <span
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#167C83]/30 bg-gradient-to-br from-[#167C83]/15 via-[#24A8B4]/10 to-[#5978D8]/15 font-bengali text-base font-bold text-[#167C83] shadow-xs dark:border-[#42C8D3]/35 dark:from-[#42C8D3]/20 dark:to-[#8097FF]/20 dark:text-[#42C8D3]"
+            <img
+              src="/logo.png"
+              alt=""
               aria-hidden="true"
-            >
-              <span className="absolute inset-1 rounded-lg border border-[#167C83]/20 dark:border-[#42C8D3]/20" />
-              বা
-            </span>
+              className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-[#167C83]/30 dark:ring-[#42C8D3]/35"
+            />
             <span className="min-w-0 leading-tight">
               <span className="block truncate font-display text-[1.02rem] font-extrabold tracking-tight text-[#172B43] dark:text-[#EDF3FA]">
                 Bangla<span className="text-[#167C83] dark:text-[#42C8D3]">NewsGuard</span>
