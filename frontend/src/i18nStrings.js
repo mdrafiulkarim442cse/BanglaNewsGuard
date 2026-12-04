@@ -113,7 +113,7 @@ export const STRINGS = {
 
     // SignalLens Visual
     'lens.ariaLabel': 'বাংলা ভুয়া সংবাদ ও শিরোনাম-মূলপাঠ সামঞ্জস্য বিশ্লেষণের দ্বৈত অপটিক্যাল চিত্র',
-    'lens.coreLabel': 'XAI লেন্স',
+    'lens.coreLabel': 'BNG লেন্স',
     'lens.moduleABadge': 'মডিউল A · সিগময়েড',
     'lens.moduleALabel': 'সংবাদ ভাষার ধরন',
     'lens.moduleBBadge': 'মডিউল B · পেয়ারড',
@@ -779,7 +779,7 @@ export const STRINGS = {
 
     // SignalLens Visual
     'lens.ariaLabel': 'News Intelligence Signal Lens visual representing dual Bangla fake-news and headline-content screening',
-    'lens.coreLabel': 'XAI LENS',
+    'lens.coreLabel': 'BNG LENS',
     'lens.moduleABadge': 'MODULE A · SIGMOID',
     'lens.moduleALabel': 'Linguistic Screening',
     'lens.moduleBBadge': 'MODULE B · PAIRED',
