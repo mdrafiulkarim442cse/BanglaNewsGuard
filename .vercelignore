@@ -1,4 +1,6 @@
-# Files Vercel must NOT upload (keeps the deployment small).
+# Files Vercel must NOT upload (build junk only — the full project,
+# docs/, tests/, scripts/ and all model artifacts included, is deployed
+# now that Large Functions allows up to 5 GB).
 .venv/
 __pycache__/
 *.pyc
@@ -8,9 +10,5 @@ frontend/dist/
 node_modules/
 # NOTE: data/ is intentionally NOT ignored — the function needs
 # data/raw/*.xlsx at runtime for Load Sample (the sample loader
-# reads them with pure stdlib). Only data/annotations/ is excluded
-# from the function bundle (see vercel.json excludeFiles).
-tests/
-docs/
-scripts/
+# reads them with pure stdlib).
 .git/
