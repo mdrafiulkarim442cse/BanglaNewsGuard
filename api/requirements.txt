@@ -3,8 +3,9 @@
 # predictions and are left out on purpose: scikit-learn + numpy + scipy
 # are already ~200 MB, and the Vercel Python function bundle limit is
 # 500 MB unzipped. Keep this list minimal.
+# uvicorn is intentionally absent: Vercel serves the ASGI app itself,
+# and uvicorn is only used for local runs (see backend/requirements.txt).
 fastapi==0.115.6
-uvicorn[standard]==0.34.0
 sqlalchemy==2.0.36
 scikit-learn==1.5.2
 scipy==1.17.1

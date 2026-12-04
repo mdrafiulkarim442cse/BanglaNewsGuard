@@ -8,8 +8,11 @@ validation, same fail-closed behaviour when no model is loaded.
 
 Serving dependencies only (see api/requirements.txt): pandas,
 matplotlib and openpyxl are training-only and are deliberately NOT
-included, which keeps the function bundle (~215 MB) under Vercel's
-500 MB Python bundle limit.
+included. The serving dependencies measure ~335 MB installed
+(scikit-learn + numpy + scipy dominate), so the function bundle
+stays under Vercel's 500 MB Python bundle limit — helped by
+vercel.json, which excludes the frontend from the function bundle
+(the frontend's node_modules alone is ~219 MB).
 """
 import sys
 from pathlib import Path

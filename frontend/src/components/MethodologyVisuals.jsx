@@ -407,7 +407,7 @@ export function CandidateComparisonSection({ calData, fakeReal, modelSel }) {
   const lsaPlatt = calData?.candidate_comparison?.word_char_lsa_platt
   if (!plattProd || !lsaPlatt) return null
 
-  const groupedProd = fakeReal?.splits?.source_grouped_domain?.logreg_reg_tuned
+  const groupedProd = fakeReal?.splits?.source_grouped_domain?.logreg_word_char_lsa
   const groupedLsa = fakeReal?.splits?.source_grouped_domain?.logreg_word_char_lsa
 
   const rows = [
