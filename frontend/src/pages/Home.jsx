@@ -128,6 +128,29 @@ export default function Home() {
         </div>
       ) : null}
 
+      {/* Project Introduction video */}
+      <section className="card animate-fade-up-2 p-6 sm:p-7" id="project-introduction-video">
+        <p className="eyebrow">{t('home.video.eyebrow')}</p>
+        <h2 className="mt-1 font-display text-xl font-bold text-[#172B43] dark:text-[#EDF3FA]">
+          {t('home.video.title')}
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-[#63748A] dark:text-[#A4B3C5]">
+          {t('home.video.sub')}
+        </p>
+        <div className="mt-5 aspect-video w-full overflow-hidden rounded-xl border border-[#DFE6EF] bg-black dark:border-[#2A3C53]">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/IXkK8DhMgIw?controls=1&autoplay=0&playsinline=1&rel=0"
+            title="BanglaNewsGuard Project Introduction"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            loading="lazy"
+            width="100%"
+            height="100%"
+          />
+        </div>
+      </section>
+
       {/* Dual-Pipeline 6-Step Overview */}
       <section className="card animate-fade-up-2 p-6 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">

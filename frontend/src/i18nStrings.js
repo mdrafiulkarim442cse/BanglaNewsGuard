@@ -107,6 +107,9 @@ export const STRINGS = {
     'home.limits.title': 'এই টুল যা করতে পারে না',
     'home.limits.text': 'মডেল স্কোর প্রশিক্ষণ-ডেটার প্যাটার্ন-ভিত্তিক অনুমান। এটি কোনো দাবি যাচাই করে না, উৎস যাচাই করে না, বা সত্য প্রমাণ করে না। গুরুত্বপূর্ণ সংবাদ শেয়ার করার আগে নির্ভরযোগ্য উৎসে যাচাই করুন।',
     'home.limits.cta': 'সীমাবদ্ধতা দেখুন →',
+    'home.video.eyebrow': 'প্রকল্প পরিচিতি',
+    'home.video.title': 'Project Introduction',
+    'home.video.sub': 'এক মিনিটের পরিচিতি ভিডিওতে দেখুন BanglaNewsGuard কীভাবে কাজ করে।',
 
     // SignalLens Visual
     'lens.ariaLabel': 'বাংলা ভুয়া সংবাদ ও শিরোনাম-মূলপাঠ সামঞ্জস্য বিশ্লেষণের দ্বৈত অপটিক্যাল চিত্র',
@@ -770,6 +773,9 @@ export const STRINGS = {
     'home.limits.title': 'What this tool cannot do',
     'home.limits.text': 'A model score is a pattern-based estimate from training data. It does not fact-check a claim, verify a source, or prove truth. Always check important news against trusted sources before sharing it.',
     'home.limits.cta': 'Read Limitations →',
+    'home.video.eyebrow': 'Project Introduction',
+    'home.video.title': 'Project Introduction',
+    'home.video.sub': 'Watch the one-minute introduction to see how BanglaNewsGuard works.',
 
     // SignalLens Visual
     'lens.ariaLabel': 'News Intelligence Signal Lens visual representing dual Bangla fake-news and headline-content screening',
