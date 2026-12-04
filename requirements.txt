@@ -1,11 +1,15 @@
 # BanglaNewsGuard — SERVING dependencies only (for Vercel).
-# Same as api/requirements.txt. Vercel reads requirements.txt from the
-# project root and/or the api/ folder; keeping both identical avoids
+# Identical to api/requirements.txt. Vercel reads requirements.txt from
+# the project root and/or the api/ folder; keeping both identical avoids
 # depending on which one it picks. For local development use
 # ml/requirements.txt + backend/requirements.txt instead.
+# (uvicorn is intentionally absent: Vercel serves the ASGI app itself,
+# and uvicorn is only used for local runs — see backend/requirements.txt.
+# It was removed 2026-12-05 after the first Vercel deploy failed the
+# 500 MB function-size limit; it cost ~18 MB via uvloop/httptools.)
 fastapi==0.115.6
-uvicorn[standard]==0.34.0
 sqlalchemy==2.0.36
 scikit-learn==1.5.2
+scipy==1.17.1
 numpy==1.26.4
 joblib==1.4.2
