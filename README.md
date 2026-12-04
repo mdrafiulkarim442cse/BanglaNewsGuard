@@ -6,7 +6,7 @@ BanglaNewsGuard checks whether a Bangla news article is likely real or fake, and
 
 Designed & Developed by **Md. Rafiul Karim** · Department of CSE, Daffodil International University · © 2026 Md. Rafiul Karim
 
-> **Latest release: v1.0.0 (4 December 2026).** Runs locally on Windows (CPU only). No live deployment yet.
+> **Latest release: v1.0.0 (4 December 2026).** Runs locally on Windows (CPU only). **Live demo: [banglanewsguard.vercel.app](https://banglanewsguard.vercel.app)** (Vercel, free Hobby; history does not persist between visits — see Limitations).
 
 ## What it does
 
@@ -146,7 +146,7 @@ Build: `vite build` passes; `oxlint` 0 errors / 0 warnings.
 - **Publisher generalisation is poor** — grouped-split accuracy 30.70% (see table above). The models recognise publishers' writing styles as much as they recognise fake news.
 - **Length bias** — Real articles are much longer than Fake ones (median ~253 vs ~53 words), and the models can lean on that.
 - **Satire and long Fake articles** are the hardest errors.
-- **No live deployment yet** — Vercel is prepared (`vercel.json`, `api/`), not deployed. Deployment guide: [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md).
+- **Live demo** — [banglanewsguard.vercel.app](https://banglanewsguard.vercel.app) (Vercel, free Hobby; Large Functions enabled so the Python bundle fits). History is ephemeral on serverless hosting — a page reload clears it. Deployment guide: [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md).
 
 ## Dataset attribution & citation
 
