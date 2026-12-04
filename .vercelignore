@@ -6,7 +6,10 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 node_modules/
-data/
+# NOTE: data/ is intentionally NOT ignored — the function needs
+# data/raw/*.xlsx at runtime for Load Sample (the sample loader
+# reads them with pure stdlib). Only data/annotations/ is excluded
+# from the function bundle (see vercel.json excludeFiles).
 tests/
 docs/
 scripts/
