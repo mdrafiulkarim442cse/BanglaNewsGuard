@@ -19,15 +19,15 @@ class AnalysisRecord(Base):
     # Full submitted text, stored locally only -- see the history
     # policy in the README. The list endpoint returns an excerpt.
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    prediction: Mapped[str] = mapped_column(String(20), nullable=False)  # fake_like | real_like
+    prediction: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # fake_like | real_like
     display_label: Mapped[str] = mapped_column(String(50), nullable=False)
     model_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     prob_real: Mapped[float | None] = mapped_column(Float, nullable=True)
     prob_fake: Mapped[float | None] = mapped_column(Float, nullable=True)
     model_version: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    relation_prediction: Mapped[str | None] = mapped_column(String(20), nullable=True)  # related | unrelated
+    relation_prediction: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)  # related | unrelated
     relation_display_label: Mapped[str | None] = mapped_column(String(50), nullable=True)
     relation_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     details_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)

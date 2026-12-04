@@ -126,6 +126,14 @@ test('About.jsx renders all 7 required sections in strict order and separates de
 
   assert.doesNotMatch(about, /<img\b/i)
   assert.doesNotMatch(about, /241-15-442/)
+
+  const devStart = about.indexOf('id="project-developer"')
+  const supStart = about.indexOf('id="academic-supervision"')
+  const instStart = about.indexOf('id="project-version-institution"')
+  const devSlice = about.slice(devStart, supStart)
+  const supSlice = about.slice(supStart, instStart)
+  assert.doesNotMatch(devSlice, /Nazia|Chayti/i)
+  assert.doesNotMatch(supSlice, /Md\.\s*Rafiul\s*Karim|PROTECTED_DEVELOPER_ATTRIBUTION/)
 })
 
 test('Public branding files exclude Student ID and title prefixes on supervisor names', () => {
@@ -143,10 +151,24 @@ test('Public branding files exclude Student ID and title prefixes on supervisor 
   assert.equal(brandingJson.developerRole, 'Student & Project Developer')
   assert.equal(brandingJson.displayVersion, 'v1.0')
 
-  const publicFiles = ['branding.json', 'frontend/index.html', 'package.json', 'README.md']
+  const publicFiles = [
+    'branding.json',
+    'frontend/index.html',
+    'package.json',
+    'README.md',
+    'TEST-REPORT.md',
+    'docs/TEST-REPORT.md',
+    'docs/results/TEST-REPORT.md',
+    'docs/API_DOCUMENTATION.md',
+  ]
   for (const file of publicFiles) {
     const content = readRepoFile(file)
     assert.doesNotMatch(content, /241-15-442/, `${file} must not contain private Student ID`)
     assert.doesNotMatch(content, /(Ms\.|Mr\.|Mrs\.|Dr\.|Prof\.)\s*(Nazia|Chayti)/i)
+    assert.doesNotMatch(content, /Project Developer & Author/)
   }
+
+  const settings = readRepoFile('frontend/src/pages/Settings.jsx')
+  assert.match(settings, /PROTECTED_DEVELOPER_ATTRIBUTION/)
+  assert.doesNotMatch(settings, /Nazia\s+Nuzhat|Chayti\s+Saha|241-15-442/)
 })

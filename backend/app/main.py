@@ -15,6 +15,7 @@ a prediction.
 from __future__ import annotations
 
 import logging
+import mimetypes
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,9 +24,18 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from fastapi import FastAPI, Request  # noqa: E402
+# Ensure standard web MIME types even if Windows registry maps .js to text/plain.
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("application/javascript", ".mjs")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("font/woff", ".woff")
+
+from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
 from .api.routes import router  # noqa: E402
@@ -57,9 +67,14 @@ class AnalyzeRateLimitMiddleware(BaseHTTPMiddleware):
         import time
 
         now = time.monotonic()
+        if len(self._hits) > 256:
+            stale = [ip for ip, ts in self._hits.items() if not any(now - t < 60 for t in ts)]
+            for ip in stale:
+                self._hits.pop(ip, None)
         key = request.client.host if request.client else "unknown"
         window = [t for t in self._hits.get(key, []) if now - t < 60]
         if len(window) >= self.per_minute:
+            self._hits[key] = window
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Too many requests. Please wait a minute and try again."},
@@ -126,17 +141,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(router, prefix="/api")
 
-    @app.get("/")
-    def root():
-        return {
-            "service": BRANDING["projectName"],
-            "description": BRANDING["projectDescription"],
-            "version": DISPLAY_VERSION,
-            "developer": BRANDING["developerName"],
-            "copyright": BRANDING["copyrightNotice"],
-            "status": "ok" if predictor.loaded else "degraded",
-            "model_loaded": predictor.loaded,
-        }
+    dist_dir = Path(settings.frontend_dist_dir)
+    index_html = dist_dir / "index.html"
+    if dist_dir.is_dir() and index_html.is_file():
+        dist_resolved = dist_dir.resolve()
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+        @app.get("/", include_in_schema=False)
+        def serve_spa_root():
+            return FileResponse(index_html, media_type="text/html")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa_or_static(full_path: str):
+            # Missing /api/* routes return JSON 404 rather than HTML.
+            if full_path == "api" or full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="Not found.")
+
+            if full_path:
+                try:
+                    candidate = (dist_dir / full_path).resolve()
+                except (OSError, RuntimeError):
+                    raise HTTPException(status_code=404, detail="Not found.")
+                if candidate.is_relative_to(dist_resolved) and candidate.is_file():
+                    return FileResponse(candidate)
+                if Path(full_path).suffix:
+                    raise HTTPException(status_code=404, detail="Asset not found.")
+
+            return FileResponse(index_html, media_type="text/html")
+    else:
+        @app.get("/")
+        def root():
+            return {
+                "service": BRANDING["projectName"],
+                "description": BRANDING["projectDescription"],
+                "version": DISPLAY_VERSION,
+                "developer": BRANDING["developerName"],
+                "copyright": BRANDING["copyrightNotice"],
+                "status": "ok" if predictor.loaded else "degraded",
+                "model_loaded": predictor.loaded,
+                "note": "Frontend build not found at frontend/dist. Run 'npm --prefix frontend run build' to serve the web UI.",
+            }
 
     return app
 

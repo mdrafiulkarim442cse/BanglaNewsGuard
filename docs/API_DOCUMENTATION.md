@@ -22,14 +22,18 @@ Change with `BNG_RATE_LIMIT_PER_MINUTE`. Other endpoints are not throttled.
 
 ## Endpoints
 
-### GET /
+### GET / (Frontend Web Interface)
 
-Service status and application version metadata.
+Serves the built React single-page application (`frontend/dist/index.html`) along with bundled `/assets/*` and `/favicon.svg` static files, enabling direct browser access on `http://127.0.0.1:8000/` and deep links such as `/dashboard`, `/analyze`, `/result/:id`, `/history`, and `/methodology`.
+
+### GET /api/status
+
+Service status and application version metadata (moved from root `/` so `/` serves the web UI).
 
 ```json
 {
   "service": "BanglaNewsGuard",
-  "description": "A Machine Learning-Based Bangla Fake News Detection System",
+  "description": "An Explainable Machine Learning-Based Bangla Fake News Detection System",
   "version": "v1.0",
   "developer": "Md. Rafiul Karim",
   "copyright": "© 2026 Md. Rafiul Karim. All rights reserved.",
@@ -58,7 +62,8 @@ file is available. `model`/`model_version` are then `null`.
 
 Real holdout & diagnostic metrics (`seed = 42`), read dynamically from
 `ml/reports/fake_real_evaluation.json`, `ml/reports/relation_evaluation.json`,
-`ml/reports/length_bias_evaluation.json`, and `ml/reports/synthetic_stress_report.json`:
+`ml/reports/calibration_report.json`, `ml/reports/length_bias_evaluation.json`,
+`ml/reports/synthetic_stress_report.json`, and `ml/reports/dataset_audit.json`:
 
 ```json
 {
@@ -91,7 +96,7 @@ Headline numbers (random stratified split, `n = 798`, seed 42):
 | Module A Linear SVM H+C (`C=0.5`) | 95.61% | 95.61% | 95.61% |
 | Module B Paired v2 (`relation-paired-v2`, `C=2.0`) | 98.62% | 97.23% | 97.04% |
 
-Canonical source-grouped split (`n = 2,036`): Module A collapses to `29.17%` (`logreg_reg_tuned` `C=3.0`) / `29.03%` (`C=1.0`); `StratifiedGroupKFold(5)` `logreg_word_balanced` achieves **`50.51%` Pooled OOF accuracy (`35.85%` Macro-F1)** (`70.18%` mixed-fold mean). Time-based split excluding anomalous `Article ID 1417` (`n = 2,447`): calibrated `platt_sigmoid` `98.45%` (`ECE 0.0161`), `logreg_reg_tuned` `87.41%` (`87.42%` including `1417`), Word+Char `89.50%`, Word+Char+LSA `92.40%`, Linear SVM `90.68%`. Within-Fake Paired Module B (`n = 399`): `94.99%` acc / `96.28%` balanced acc (`within_fake_domain_grouped`: `2.23%`). Full tables: `docs/MODEL_EVALUATION.md`, `docs/results/MODEL_COMPARISON.md` & `ml/reports/EXPERIMENTS.md`.
+Canonical source-grouped split (`n = 2,036`): Module A collapses to `29.17%` (`logreg_reg_tuned` `C=3.0`) / `29.03%` (`C=1.0`); `StratifiedGroupKFold(5)` `logreg_word_balanced` achieves **`50.51%` Pooled OOF accuracy (`35.85%` Macro-F1)** (`70.18%` mixed-fold mean). Time-based split excluding anomalous `Article ID 1417` (`n = 2,447`, pre-2024 isolated 3-way split): calibrated `platt_sigmoid` `93.34%` (`ECE 0.0589`, ROC-AUC `0.9879`), `word_char_lsa_platt` `92.97%` (`ECE 0.0574`), `logreg_reg_tuned` `87.41%`, Word+Char `89.50%`, uncalibrated Word+Char+LSA `92.40%`, Linear SVM `90.68%`. Within-Fake Paired Module B (`n = 399`): `94.99%` acc / `96.28%` balanced acc (`within_fake_domain_grouped`: `2.23%`). Full tables: `docs/MODEL_EVALUATION.md`, `docs/results/MODEL_COMPARISON_VERIFICATION.md` & `ml/reports/EXPERIMENTS.md`.
 
 ### POST /api/analyze — 201
 
@@ -188,7 +193,7 @@ Errors:
 | 503 | No trained model loaded — the API never fabricates a prediction |
 | 500 | Unexpected error; body is generic (`{"detail": "Internal server error."}`), no traceback or file path is exposed |
 
-### GET /api/history?limit=20&offset=0
+### GET /api/history?limit=20&offset=0&q=&prediction=all&sort=created_at_desc
 
 ```json
 {
@@ -199,7 +204,11 @@ Errors:
 }
 ```
 
-`limit` 1–100, `offset` ≥ 0. Only a 200-char excerpt of `content` is returned in the list (`headline` is stored separately).
+Parameterized full-database filtering/sorting (`limit` 1–100, `offset` ≥ 0, `q` substring filter across `headline`/`content`/`display_label`, `prediction` in `all|fake_like|real_like`, `sort` in `created_at_desc|created_at_asc|score_desc|score_asc`). Only a 200-char excerpt of `content` is returned in the list (`headline` is stored separately).
+
+### GET /api/history/export?format=json&scope=all&include_content=false
+
+Downloads filtered history records as an attachment in either `json` (`application/json`) or UTF-8 BOM `csv` (`text/csv`). Supports `q`, `prediction`, `sort`, `limit`/`offset` (when `scope=page`), and privacy-by-default `include_content=false` (omits full article body unless explicitly opted in). CSV cells beginning with `=`, `+`, `-`, `@`, `\t`, or `\r` are escaped against spreadsheet formula injection.
 
 ### GET /api/history/{id}
 

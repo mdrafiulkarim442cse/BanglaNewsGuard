@@ -11,29 +11,29 @@ import { expect, test } from '@playwright/test'
 
 test('theme toggle switches to dark and persists across reload', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  // Seed an explicit 'light' choice so the starting state is deterministic
-  // (default is 'system', which follows the OS preference).
-  await page.addInitScript(() => localStorage.setItem('bng-theme', 'light'))
+  // Seed an explicit 'light' choice once so reloads preserve user toggles.
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('bng-theme', 'light'))
+  await page.reload()
   const isDark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
 
-  await page.goto('/')
-  await expect(await isDark()).toBe(false)
-  await expect(page.getByTestId('theme-toggle')).toHaveText(/Light/)
+  expect(await isDark()).toBe(false)
+  await expect(page.getByTestId('theme-toggle')).toHaveText(/হালকা|Light/i)
 
   // light -> dark.
   await page.getByTestId('theme-toggle').click()
-  await expect(await isDark()).toBe(true)
-  await expect(page.getByTestId('theme-toggle')).toHaveText(/Dark/)
-  await expect(page.evaluate(() => localStorage.getItem('bng-theme'))).toBe('dark')
+  expect(await isDark()).toBe(true)
+  await expect(page.getByTestId('theme-toggle')).toHaveText(/গাঢ়|Dark/i)
+  expect(await page.evaluate(() => localStorage.getItem('bng-theme'))).toBe('dark')
 
   // The choice survives a reload (no flash back to light).
   await page.reload()
-  await expect(await isDark()).toBe(true)
-  await expect(page.evaluate(() => localStorage.getItem('bng-theme'))).toBe('dark')
+  expect(await isDark()).toBe(true)
+  expect(await page.evaluate(() => localStorage.getItem('bng-theme'))).toBe('dark')
 
   // dark -> system, which resolves to light under the emulated OS preference.
   await page.getByTestId('theme-toggle').click()
-  await expect(await isDark()).toBe(false)
+  expect(await isDark()).toBe(false)
 })
 
 test('settings page exposes the theme choice as radio buttons', async ({ page }) => {
@@ -41,8 +41,8 @@ test('settings page exposes the theme choice as radio buttons', async ({ page })
   const themeGroup = page.getByRole('radiogroup', { name: 'Theme' })
   await expect(themeGroup).toBeVisible()
   await themeGroup.getByRole('radio', { name: /Dark/ }).check()
-  await expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true)
-  await expect(page.evaluate(() => localStorage.getItem('bng-theme'))).toBe('dark')
+  expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true)
+  expect(await page.evaluate(() => localStorage.getItem('bng-theme'))).toBe('dark')
   await themeGroup.getByRole('radio', { name: /Light/ }).check()
-  await expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(false)
+  expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(false)
 })

@@ -3,7 +3,7 @@
   "task": "fake_real",
   "dataset_version": "BanglaFakeNews2025 v3",
   "dataset_doi": "10.17632/c6hf7g5f3t.3",
-  "training_date": "2026-12-02T21:29:43.220520+00:00",
+  "training_date": "2026-12-03T20:42:52.272649+00:00",
   "feature_configuration": "TfidfVectorizer(word 1-2g, max_features=20000) + CalibratedClassifierCV(sigmoid, cv=5)",
   "hyperparameters": {
     "classifier": "LogisticRegression",
@@ -30,7 +30,7 @@
   "model_name": "fake_real_calibrated",
   "artifact_filename": "fake_real_calibrated.joblib",
   "artifact_bytes": 1816390,
-  "artifact_sha256": "93f254719cd8a32c511291f5fd51060dec1c9199a87915d0da13ca35461a3b56",
+  "artifact_sha256": "b9dc384160a2a6bae2e4dc776fce379f07bd2fda2696c935d479d9ced4d14bee",
   "scikit_learn_version": "1.5.2",
   "serialization_roundtrip_verified": true
 }

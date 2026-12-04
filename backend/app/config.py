@@ -78,8 +78,12 @@ class Settings:
     rate_limit_per_minute: int = int(os.environ.get("BNG_RATE_LIMIT_PER_MINUTE", "30"))
     db_path: Path = field(default_factory=lambda: Path(
         os.environ.get("BNG_DB_PATH", str(DEFAULT_DB_PATH))))
+    frontend_dist_dir: Path = field(default_factory=lambda: Path(
+        os.environ.get("BNG_FRONTEND_DIST_DIR", str(PROJECT_ROOT / "frontend" / "dist"))))
     frontend_origin: str = os.environ.get(
-        "BNG_FRONTEND_ORIGIN", "http://localhost:5173,http://127.0.0.1:5173")
+        "BNG_FRONTEND_ORIGIN",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000",
+    )
     host: str = os.environ.get("BNG_HOST", "127.0.0.1")
     port: int = int(os.environ.get("BNG_PORT", "8000"))
     max_headline_chars: int = 500

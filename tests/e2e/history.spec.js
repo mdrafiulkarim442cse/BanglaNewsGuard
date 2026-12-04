@@ -25,5 +25,5 @@ test('an analysis appears in history and reopens with its verdict', async ({ pag
   // Reopen it from history: the stored verdict is preserved.
   await page.getByRole('row', { name: marker }).getByRole('link', { name: 'View' }).click()
   await expect(page).toHaveURL(resultUrl)
-  await expect(page.getByText(/Fake-like|Real-like/).first()).toBeVisible()
+  await expect(page.getByText(/ভুয়া-সদৃশ|সত্য-সদৃশ|Fake-like|Real-like/).first()).toBeVisible()
 })

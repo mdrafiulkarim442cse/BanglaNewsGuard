@@ -1,16 +1,29 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
-import { ErrorBanner, Icon, ModelStatusBanner, PageHeader } from '../components/ui'
+import { ErrorBanner, ExplanationCard, Icon, ModelStatusBanner, PageHeader, RelationCard } from '../components/ui'
 import { BRANDING } from '../config/branding'
 import { useLang } from '../i18nContext'
+import { buildOfflineNewsPreview } from '../utils/newsTranslator'
 
 const MAX_HEADLINE = 500
 const MAX_CONTENT = 20000
 
+const PIPELINE_STEPS = [
+  { num: '01', labelKey: 'analyzer.pipe1' },
+  { num: '02', labelKey: 'analyzer.pipe2' },
+  { num: '03', labelKey: 'analyzer.pipe3' },
+  { num: '04', labelKey: 'analyzer.pipe4' },
+  { num: '05', labelKey: 'analyzer.pipe5' },
+  { num: '06', labelKey: 'analyzer.pipe6' },
+]
+
 export default function Analyzer() {
   const navigate = useNavigate()
-  const { t, lang } = useLang()
+  const { t, lang, newsTranslation } = useLang()
+  const isBn = lang === 'bn'
+  const [analysisMode, setAnalysisMode] = useState('full')
+  const [relationResult, setRelationResult] = useState(null)
   const [headline, setHeadline] = useState('')
   const [content, setContent] = useState('')
   const [health, setHealth] = useState(null)
@@ -75,30 +88,56 @@ export default function Analyzer() {
     setContent('')
     setFieldError('')
     setError('')
+    setRelationResult(null)
     setActiveSample(null)
     setSampleEdited(false)
+  }
+
+  function handleModeSwitch(nextMode) {
+    setAnalysisMode(nextMode)
+    setError('')
+    setFieldError('')
+    setRelationResult(null)
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
     setFieldError('')
+    setRelationResult(null)
     if (!headline.trim() && !content.trim()) {
       setFieldError(t('analyzer.emptyError'))
       return
     }
     setLoading(true)
     try {
-      const result = await api.analyzeNews({ headline: headline.trim(), content: content.trim() })
-      const sampleMeta = !sampleEdited && activeSample ? activeSample : null
-      navigate(`/result/${result.id}`, { state: { result, sampleMeta } })
+      const trimmedHeadline = headline.trim()
+      const trimmedContent = content.trim()
+      if (analysisMode === 'relation') {
+        const rel = await api.analyzeRelation({ headline: trimmedHeadline, content: trimmedContent })
+        setRelationResult(rel)
+      } else {
+        const result = await api.analyzeNews({ headline: trimmedHeadline, content: trimmedContent })
+        const sampleMeta = !sampleEdited && activeSample ? activeSample : null
+        navigate(`/result/${result.id}`, {
+          state: {
+            result,
+            sampleMeta,
+            submitted: { headline: trimmedHeadline, content: trimmedContent },
+          },
+        })
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
-        setError('The trained model is not available yet. Train it with python -m ml.experiments (needs the BanglaFakeNews2025 dataset in data/raw/), then restart the backend.')
+        setError(
+          analysisMode === 'relation'
+            ? t('analyzer.errRelationMissing')
+            : t('analyzer.errModelMissing'),
+        )
       } else if (err instanceof ApiError && err.status === 422) {
         setFieldError(err.message)
       } else {
-        setError(err.message || 'Analysis failed. Please try again.')
+        setError(err.message || t('analyzer.errGeneric'))
       }
     } finally {
       setLoading(false)
@@ -108,13 +147,30 @@ export default function Analyzer() {
   const modelReady = health?.model_loaded === true
   const samplesReady = Boolean(sampleStatus?.fake_available || sampleStatus?.real_available)
   const predictedNextType = lastDatasetType === 'fake' ? 'real' : 'fake'
-  const nextClickSource = activeSample?.next_dataset_source || (predictedNextType === 'fake' ? 'Fake News Dataset' : 'Real News Dataset')
-  const nextClickLabel = activeSample?.next_ground_truth_label || (predictedNextType === 'fake' ? 'Fake' : 'Real')
-
+  const nextClickSource = isBn
+    ? (predictedNextType === 'fake' ? t('analyzer.fakeDatasetSource') : t('analyzer.realDatasetSource'))
+    : (activeSample?.next_dataset_source || (predictedNextType === 'fake' ? t('analyzer.fakeDatasetSource') : t('analyzer.realDatasetSource')))
+  const nextClickLabel = isBn
+    ? (predictedNextType === 'fake' ? t('analyzer.labelFake') : t('analyzer.labelReal'))
+    : (activeSample?.next_ground_truth_label || (predictedNextType === 'fake' ? t('analyzer.labelFake') : t('analyzer.labelReal')))
   const isFakeSample = activeSample?.dataset_type === 'fake'
+  const sampleDatasetDisplay = activeSample
+    ? (isBn
+      ? (isFakeSample ? t('analyzer.fakeDatasetSource') : t('analyzer.realDatasetSource'))
+      : activeSample.dataset_source)
+    : ''
+  const sampleGroundTruthDisplay = activeSample
+    ? (isBn
+      ? (isFakeSample ? t('analyzer.labelFake') : t('analyzer.labelReal'))
+      : activeSample.ground_truth_label)
+    : ''
+
+  const combinedText = `${headline} ${content}`.trim()
+  const wordCount = combinedText ? combinedText.split(/\s+/).length : 0
+  const hasBanglaChars = /[\u0980-\u09FF]/.test(combinedText)
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl space-y-5">
       <PageHeader
         eyebrow={t('nav.analyzer')}
         title={t('analyzer.title')}
@@ -127,193 +183,398 @@ export default function Analyzer() {
             onClick={handleLoadSample}
             className="btn-ghost"
           >
-            <Icon name="sparkles" className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />{' '}
+            <Icon name="sparkles" className="h-4 w-4 text-[#167C83] dark:text-[#42C8D3]" />{' '}
             {sampleLoading ? t('analyzer.loadingSample') : t('analyzer.sample')}
           </button>
         }
       />
+
       <ModelStatusBanner health={health} error={healthError} />
 
-      {/* Automatic Dataset-Backed Sample / Demo Control Section */}
-      <section className="card mt-5 space-y-4 border border-indigo-100 dark:border-indigo-800 bg-gradient-to-br from-indigo-50/50 via-white dark:via-slate-900 to-violet-50/40 p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 font-display text-base font-bold text-slate-900 dark:text-slate-100">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
-                <Icon name="doc" className="h-4 w-4" />
-              </span>
-              {t('analyzer.sampleDemoTitle')}
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{t('analyzer.sampleDemoSub')}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              data-testid="demo-load-sample-btn"
-              disabled={sampleLoading || (sampleStatus !== null && !samplesReady)}
-              onClick={handleLoadSample}
-              className="btn-ghost text-xs sm:text-sm"
-            >
-              <Icon name="sparkles" className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />{' '}
-              {lang === 'bn' ? `${t('analyzer.sample')} (Load Sample)` : t('analyzer.sample')}
-            </button>
-            <button
-              type="button"
-              data-testid="next-sample-btn"
-              disabled={sampleLoading || (sampleStatus !== null && !samplesReady)}
-              onClick={handleLoadSample}
-              className="btn-ghost border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/70 text-xs text-indigo-900 dark:text-indigo-100 hover:bg-indigo-100 sm:text-sm"
-            >
-              {lang === 'bn' ? `${t('analyzer.nextSample')} (Next Sample) →` : `${t('analyzer.nextSample')} →`}
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-          {sampleStatus && (
-            <>
-              <span className="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
-                Fake Pool: {sampleStatus.fake_count.toLocaleString()} ({sampleStatus.fake_source || 'unavailable'})
-              </span>
-              <span className="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
-                Real Pool: {sampleStatus.real_count.toLocaleString()} ({sampleStatus.real_source || 'unavailable'})
-              </span>
-            </>
-          )}
-          <span className="chip bg-indigo-50 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200" data-testid="next-dataset-indicator">
-            Next: {nextClickSource} ({nextClickLabel})
-          </span>
-        </div>
-
-        {sampleError && (
-          <p className="flex items-center gap-2 text-xs font-medium text-amber-800 dark:text-amber-200" role="alert">
-            <Icon name="alert" className="h-4 w-4 shrink-0" /> {sampleError}
-          </p>
-        )}
-
-        {activeSample && (
-          <div
-            data-testid="sample-indicator-panel"
-            className={`rounded-2xl border p-4 text-xs sm:text-sm ${
-              isFakeSample
-                ? 'border-rose-200 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/60'
-                : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/60'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  data-testid="dataset-source-indicator"
-                  className="chip border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-800 dark:text-slate-200"
-                >
-                  Dataset Source: {activeSample.dataset_source}
-                </span>
-                <span
-                  data-testid="ground-truth-indicator"
-                  className={`chip font-bold ${
-                    isFakeSample
-                      ? 'border border-rose-300 dark:border-rose-700 bg-rose-100 dark:bg-rose-900/50 text-rose-900 dark:text-rose-100'
-                      : 'border border-emerald-300 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-100'
-                  }`}
-                >
-                  Ground Truth: {activeSample.ground_truth_label}
-                </span>
-                {sampleEdited && (
-                  <span className="chip bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100">
-                    Text edited manually (Ground Truth cleared for submission)
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(270px,0.75fr)]">
+        {/* Main Input Workspace */}
+        <div className="space-y-5">
+          {/* Automatic Dataset-Backed Sample / Demo Control Section */}
+          <section className="card space-y-4 bg-[#EAF7F8]/45 p-5 dark:bg-[#142238] sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#172B43] dark:text-[#EDF3FA]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#167C83]/25 bg-[#EAF7F8] text-[#167C83] dark:border-[#42C8D3]/30 dark:bg-[#42C8D3]/15 dark:text-[#42C8D3]">
+                    <Icon name="doc" className="h-4 w-4" />
                   </span>
-                )}
+                  {t('analyzer.sampleDemoTitle')}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#63748A] dark:text-[#A4B3C5]">{t('analyzer.sampleDemoSub')}</p>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Record #{activeSample.record_index + 1} · Remaining in pool: {activeSample.remaining_in_pool}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="demo-load-sample-btn"
+                  disabled={sampleLoading || (sampleStatus !== null && !samplesReady)}
+                  onClick={handleLoadSample}
+                  className="btn-ghost text-xs sm:text-sm"
+                >
+                  <Icon name="sparkles" className="h-4 w-4 text-[#167C83] dark:text-[#42C8D3]" />{' '}
+                  {sampleLoading ? t('analyzer.loadingSample') : t('analyzer.sample')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="next-sample-btn"
+                  disabled={sampleLoading || (sampleStatus !== null && !samplesReady)}
+                  onClick={handleLoadSample}
+                  className="btn-ghost border-[#167C83]/30 bg-[#EAF7F8] text-xs text-[#0C474C] hover:bg-[#D2EFF2] dark:border-[#42C8D3]/30 dark:bg-[#42C8D3]/15 dark:text-[#42C8D3] dark:hover:bg-[#42C8D3]/25 sm:text-sm"
+                >
+                  {t('analyzer.nextSample')} →
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#63748A] dark:text-[#A4B3C5]">
+              {sampleStatus && (
+                <>
+                  <span className="chip border border-[#DFE6EF] bg-white text-[#172B43] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#EDF3FA]">
+                    {t('analyzer.fakePool')}: {(sampleStatus.fake_count ?? 0).toLocaleString()} ({sampleStatus.fake_source || t('analyzer.unavailable')})
+                  </span>
+                  <span className="chip border border-[#DFE6EF] bg-white text-[#172B43] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#EDF3FA]">
+                    {t('analyzer.realPool')}: {(sampleStatus.real_count ?? 0).toLocaleString()} ({sampleStatus.real_source || t('analyzer.unavailable')})
+                  </span>
+                </>
+              )}
+              <span className="chip border border-[#167C83]/25 bg-[#EAF7F8] text-[#167C83] dark:border-[#42C8D3]/30 dark:bg-[#42C8D3]/15 dark:text-[#42C8D3]" data-testid="next-dataset-indicator">
+                {t('analyzer.nextPrefix')}: {nextClickSource} ({nextClickLabel})
               </span>
             </div>
 
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-slate-200/70 pt-3 text-xs text-slate-700 dark:text-slate-200 sm:grid-cols-4">
-              <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Article ID</dt><dd className="break-words">{String(activeSample.article_id ?? '—')}</dd></div>
-              <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Domain</dt><dd className="break-words">{activeSample.domain || '—'}</dd></div>
-              <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Category</dt><dd className="break-words">{activeSample.category || '—'}</dd></div>
-              <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Date</dt><dd className="break-words">{activeSample.date || '—'}</dd></div>
-              <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Source</dt><dd className="break-words">{activeSample.source || '—'}</dd></div>
-              <div><dt className="font-semibold text-slate-500 dark:text-slate-400">Relation</dt><dd className="break-words">{activeSample.relation || '—'}</dd></div>
-              <div><dt className="font-semibold text-slate-500 dark:text-slate-400">F-Type</dt><dd className="break-words">{activeSample.f_type || '—'}</dd></div>
-              <div className="min-w-0"><dt className="font-semibold text-slate-500 dark:text-slate-400">Label (raw)</dt><dd className="break-all">{String(activeSample.label ?? '—')} ({activeSample.source_file})</dd></div>
-            </dl>
-            <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-              Note: Only Headline and Content are sent to the prediction API. Metadata fields and Ground Truth are displayed solely for verification and never enter the classifier.
-            </p>
-          </div>
-        )}
-      </section>
+            {sampleError && (
+              <p className="flex items-center gap-2 text-xs font-medium text-[#B7791F] dark:text-[#F2B65D]" role="alert">
+                <Icon name="alert" className="h-4 w-4 shrink-0" /> {sampleError}
+              </p>
+            )}
 
-      {error && <div className="mt-4"><ErrorBanner title={t('analyzer.failed')} message={error} /></div>}
+            {activeSample && (
+              <div
+                data-testid="sample-indicator-panel"
+                className={`rounded-xl border p-4 text-xs sm:text-sm ${
+                  isFakeSample
+                    ? 'border-[#B84F55]/30 bg-[#FDECEC]/65 dark:border-[#F07178]/35 dark:bg-[#2B1218]/65'
+                    : 'border-[#25866E]/25 bg-[#EBF7F4]/70 dark:border-[#34C79B]/35 dark:bg-[#0E2923]/65'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      data-testid="dataset-source-indicator"
+                      className="chip border border-[#DFE6EF] bg-white font-semibold text-[#172B43] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#EDF3FA]"
+                    >
+                      {t('analyzer.datasetSource')}: {sampleDatasetDisplay}
+                    </span>
+                    <span
+                      data-testid="ground-truth-indicator"
+                      className={`chip font-bold ${
+                        isFakeSample
+                          ? 'border border-[#B84F55]/30 bg-[#FDECEC] text-[#7F1D1D] dark:border-[#F07178]/35 dark:bg-[#F07178]/20 dark:text-[#F07178]'
+                          : 'border border-[#25866E]/30 bg-[#EBF7F4] text-[#145344] dark:border-[#34C79B]/35 dark:bg-[#34C79B]/20 dark:text-[#34C79B]'
+                      }`}
+                    >
+                      {t('analyzer.groundTruth')}: {sampleGroundTruthDisplay}
+                    </span>
+                    {sampleEdited && (
+                      <span className="chip bg-[#FEF6E7] text-[#78350F] dark:bg-[#231B12] dark:text-[#F2B65D]">
+                        {t('analyzer.sampleEditedNotice')}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-xs text-[#63748A] tabular-nums dark:text-[#A4B3C5]">
+                    {t('analyzer.recordPrefix')} #{activeSample.record_index + 1} · {t('analyzer.remainingInPool')}: {activeSample.remaining_in_pool}
+                  </span>
+                </div>
 
-      <form onSubmit={handleSubmit} className="card relative mt-6 space-y-6 overflow-hidden p-6 animate-fade-up sm:p-8">
-        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500" aria-hidden="true" />
-        <div>
-          <label htmlFor="headline" className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400"><Icon name="doc" className="h-4 w-4" /></span>
-            {t('analyzer.headline')} <span className="font-normal text-slate-500 dark:text-slate-400">{t('analyzer.headlineOptional')}</span>
-          </label>
-          <input
-            id="headline" type="text" value={headline} maxLength={MAX_HEADLINE}
-            onChange={(e) => { setHeadline(e.target.value); if (activeSample) setSampleEdited(true) }}
-            placeholder="যেমন: ঢাকায় আজ বৃষ্টি হয়েছে"
-            className="input-field"
-          />
-          <p className="mt-1.5 text-right"><span className="chip bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{headline.length}/{MAX_HEADLINE}</span></p>
-        </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-[#DFE6EF] pt-3 text-xs text-[#172B43] dark:border-[#2A3C53] dark:text-[#EDF3FA] sm:grid-cols-4">
+                  <div><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaArticleId')}</dt><dd className="break-words tabular-nums">{String(activeSample.article_id ?? '—')}</dd></div>
+                  <div><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaDomain')}</dt><dd className="break-words">{activeSample.domain || '—'}</dd></div>
+                  <div><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaCategory')}</dt><dd className="break-words">{activeSample.category || '—'}</dd></div>
+                  <div><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaDate')}</dt><dd className="break-words tabular-nums">{activeSample.date || '—'}</dd></div>
+                  <div><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaSource')}</dt><dd className="break-words">{activeSample.source || '—'}</dd></div>
+                  <div><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaRelation')}</dt><dd className="break-words">{activeSample.relation || '—'}</dd></div>
+                  <div><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaFType')}</dt><dd className="break-words">{activeSample.f_type || '—'}</dd></div>
+                  <div className="min-w-0"><dt className="font-semibold text-[#63748A] dark:text-[#8EA0B5]">{t('analyzer.metaRawLabel')}</dt><dd className="break-all">{String(activeSample.label ?? '—')} ({activeSample.source_file})</dd></div>
+                </dl>
+                <p className="mt-2 text-xs text-[#63748A] dark:text-[#A4B3C5]">
+                  {t('analyzer.samplePrivacyNote')}
+                </p>
+              </div>
+            )}
+          </section>
 
-        <div>
-          <label htmlFor="content" className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-400"><Icon name="search" className="h-4 w-4" /></span>
-            {t('analyzer.content')}
-          </label>
-          <textarea
-            id="content" rows={10} value={content}
-            onChange={(e) => { setContent(e.target.value.slice(0, MAX_CONTENT)); if (activeSample) setSampleEdited(true) }}
-            placeholder="এখানে পুরো সংবাদটি লিখুন বা পেস্ট করুন…"
-            className="input-field leading-relaxed"
-          />
-          <p className="mt-1.5 text-right">
-            <span className={`chip ${content.length > MAX_CONTENT ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
-              {content.length.toLocaleString()}/{MAX_CONTENT.toLocaleString()}
-            </span>
+          {error && <ErrorBanner title={t('analyzer.failed')} message={error} />}
+
+          <form onSubmit={handleSubmit} className="card relative space-y-5 overflow-hidden p-6 animate-fade-up sm:p-7">
+            {loading && (
+              <div className="bng-scan-overlay" role="status" aria-live="polite">
+                <div className="bng-scan-line" aria-hidden="true" />
+                <div className="flex flex-col items-center gap-2 rounded-2xl border border-[#DFE6EF] bg-white/95 px-6 py-4 text-center shadow-lg dark:border-[#2A3C53] dark:bg-[#142238]/95">
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#167C83]/30 border-t-[#167C83] dark:border-[#42C8D3]/30 dark:border-t-[#42C8D3]" aria-hidden="true" />
+                  <p className="font-display text-sm font-bold text-[#172B43] dark:text-[#EDF3FA]">
+                    {t('analyzer.analyzing')}
+                  </p>
+                  <p className="text-xs text-[#63748A] dark:text-[#A4B3C5]">
+                    {t('analyzer.analyzingDetail')}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFE6EF] pb-3 dark:border-[#2A3C53]">
+              <span className="font-mono text-xs font-semibold text-[#63748A] dark:text-[#A4B3C5]">
+                {analysisMode === 'relation' ? t('analyzer.headerRelLabel') : t('analyzer.headerDualLabel')}
+              </span>
+              <span className="font-mono text-xs font-medium text-[#167C83] dark:text-[#42C8D3]">
+                {analysisMode === 'relation' ? t('analyzer.headerRelSpec') : t('analyzer.headerDualSpec')}
+              </span>
+            </div>
+
+            {newsTranslation !== 'never' && (
+              <div
+                data-testid="analyzer-news-translation-badge"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-[#167C83]/25 bg-[#EAF7F8]/65 px-3 py-2 text-xs text-[#0C474C] dark:border-[#42C8D3]/30 dark:bg-[#42C8D3]/10 dark:text-[#42C8D3]"
+              >
+                <span className="font-semibold">{t('analyzer.newsTranslationBadge')}</span>
+                <span className="font-mono font-bold">
+                  {newsTranslation === 'en-to-bn' ? t('settings.newsTransEnToBn') : t('settings.newsTransBnToEn')}
+                </span>
+                <span className="text-[#63748A] dark:text-[#A4B3C5]">{t('analyzer.newsTranslationUnchanged')}</span>
+              </div>
+            )}
+
+            <div role="tablist" aria-label={t('analyzer.modeAria')} className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                role="tab"
+                data-testid="mode-full-analysis"
+                aria-selected={analysisMode === 'full'}
+                onClick={() => handleModeSwitch('full')}
+                className={`rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                  analysisMode === 'full'
+                    ? 'border-[#167C83] bg-[#EAF7F8] text-[#0C474C] shadow-xs dark:border-[#42C8D3] dark:bg-[#42C8D3]/15 dark:text-[#EDF3FA]'
+                    : 'border-[#DFE6EF] bg-[#F5F7FB] text-[#63748A] hover:border-[#C2CFD9] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#A4B3C5]'
+                }`}
+              >
+                <span className="block text-xs font-bold sm:text-sm">
+                  {t('analyzer.modeFull')}
+                </span>
+                <span className="mt-0.5 block text-[11px] opacity-85">
+                  {t('analyzer.modeFullSub')}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="mode-relation-only"
+                aria-selected={analysisMode === 'relation'}
+                onClick={() => handleModeSwitch('relation')}
+                className={`rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                  analysisMode === 'relation'
+                    ? 'border-[#8471D8] bg-[#F3F0FC] text-[#3B2E7E] shadow-xs dark:border-[#9B86F5] dark:bg-[#9B86F5]/15 dark:text-[#EDF3FA]'
+                    : 'border-[#DFE6EF] bg-[#F5F7FB] text-[#63748A] hover:border-[#C2CFD9] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#A4B3C5]'
+                }`}
+              >
+                <span className="block text-xs font-bold sm:text-sm">
+                  {t('analyzer.modeRelation')}
+                </span>
+                <span className="mt-0.5 block text-[11px] opacity-85">
+                  {t('analyzer.modeRelationSub')}
+                </span>
+              </button>
+            </div>
+
+            {analysisMode === 'relation' && (
+              <div
+                data-testid="relation-mode-caveat"
+                className="flex items-start gap-2 rounded-xl border border-[#8471D8]/30 bg-[#F3F0FC]/80 px-3.5 py-2.5 text-xs leading-relaxed text-[#3B2E7E] dark:border-[#9B86F5]/35 dark:bg-[#1B1633] dark:text-[#D9D0FF]"
+              >
+                <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0 text-[#8471D8] dark:text-[#9B86F5]" />
+                <span>
+                  {t('analyzer.relationCaveat')}
+                </span>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="headline" className="flex items-center gap-2 text-sm font-semibold text-[#172B43] dark:text-[#EDF3FA]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EAF7F8] text-[#167C83] dark:bg-[#42C8D3]/15 dark:text-[#42C8D3]"><Icon name="doc" className="h-4 w-4" /></span>
+                {t('analyzer.headline')} <span className="font-normal text-[#63748A] dark:text-[#A4B3C5]">{t('analyzer.headlineOptional')}</span>
+              </label>
+              <input
+                id="headline"
+                type="text"
+                value={headline}
+                maxLength={MAX_HEADLINE}
+                onChange={(e) => { setHeadline(e.target.value); if (activeSample) setSampleEdited(true) }}
+                placeholder={t('analyzer.headlinePlaceholder')}
+                className="input-field font-bengali"
+              />
+              <p className="mt-1.5 text-right">
+                <span className="chip border border-[#DFE6EF] bg-[#F5F7FB] font-mono text-[#63748A] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#A4B3C5]">
+                  {headline.length}/{MAX_HEADLINE}
+                </span>
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="content" className="flex items-center gap-2 text-sm font-semibold text-[#172B43] dark:text-[#EDF3FA]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F3F0FC] text-[#8471D8] dark:bg-[#9B86F5]/15 dark:text-[#9B86F5]"><Icon name="search" className="h-4 w-4" /></span>
+                {t('analyzer.content')}
+              </label>
+              <textarea
+                id="content"
+                rows={11}
+                value={content}
+                onChange={(e) => { setContent(e.target.value.slice(0, MAX_CONTENT)); if (activeSample) setSampleEdited(true) }}
+                placeholder={t('analyzer.contentPlaceholder')}
+                className="input-field font-bengali text-base leading-[1.85]"
+              />
+              <p className="mt-1.5 text-right">
+                <span className={`chip border font-mono ${content.length > MAX_CONTENT ? 'border-[#B7791F]/40 bg-[#FEF6E7] text-[#78350F] dark:border-[#F2B65D]/40 dark:bg-[#231B12] dark:text-[#F2B65D]' : 'border-[#DFE6EF] bg-[#F5F7FB] text-[#63748A] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#A4B3C5]'}`}>
+                  {content.length.toLocaleString()}/{MAX_CONTENT.toLocaleString()}
+                </span>
+              </p>
+            </div>
+
+            {fieldError && <p className="flex items-center gap-2 text-sm font-medium text-[#B84F55] dark:text-[#F07178]" role="alert"><Icon name="alert" className="h-4 w-4" />{fieldError}</p>}
+
+            <div className="flex flex-wrap items-center gap-3 border-t border-[#DFE6EF] pt-5 dark:border-[#2A3C53]">
+              <button
+                type="submit"
+                disabled={loading || (analysisMode === 'full' && !modelReady)}
+                className="btn-primary px-6 py-3"
+              >
+                {loading ? (
+                  <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />{t('analyzer.analyzing')}</>
+                ) : (
+                  <><Icon name="search" className="h-4 w-4" /> {analysisMode === 'relation' ? t('analyzer.checkRelation') : t('analyzer.analyze')}</>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                className="btn-ghost"
+              >
+                {t('analyzer.clear')}
+              </button>
+              {analysisMode === 'full' && !modelReady && health && (
+                <p className="flex items-center gap-1.5 text-sm font-medium text-[#B7791F] dark:text-[#F2B65D]"><Icon name="alert" className="h-4 w-4" />{t('analyzer.disabled')}</p>
+              )}
+            </div>
+          </form>
+
+          {analysisMode === 'relation' && relationResult && (
+            <div data-testid="standalone-relation-result" className="space-y-5 animate-fade-up">
+              <RelationCard
+                relation={relationResult.relation}
+                mismatchWarning={relationResult.possible_mismatch_warning}
+              />
+              <ExplanationCard
+                title={`${t('result.explanation')} — ${t('result.relation')}`}
+                explanation={relationResult.explanation_relation}
+                note={t('result.explanationNote')}
+              />
+            </div>
+          )}
+
+          {newsTranslation !== 'never' && (headline.trim() || content.trim()) && (
+            <section
+              data-testid="analyzer-news-translation-preview"
+              className="card space-y-2 border-[#167C83]/25 bg-[#EAF7F8]/35 p-4 text-xs dark:border-[#42C8D3]/30 dark:bg-[#142238]"
+            >
+              <p className="font-display text-sm font-bold text-[#172B43] dark:text-[#EDF3FA]">
+                {t('result.newsPreviewTitle')}
+              </p>
+              <p className="text-[#63748A] dark:text-[#A4B3C5]">{t('result.newsPreviewSub')}</p>
+              {headline.trim() && (
+                <p className="font-bengali font-semibold text-[#172B43] dark:text-[#EDF3FA]">
+                  {buildOfflineNewsPreview(headline, newsTranslation)}
+                </p>
+              )}
+              {content.trim() && (
+                <p className="whitespace-pre-wrap font-bengali text-[#63748A] dark:text-[#A4B3C5]">
+                  {buildOfflineNewsPreview(content, newsTranslation)}
+                </p>
+              )}
+            </section>
+          )}
+
+          <p
+            data-testid="analyzer-ai-disclaimer"
+            className="flex items-start gap-2 rounded-2xl border border-[#B7791F]/30 bg-[#FEF6E7]/85 px-4 py-3 text-xs leading-relaxed text-[#78350F] dark:border-[#F2B65D]/35 dark:bg-[#231B12]/75 dark:text-[#F5D6A0]"
+          >
+            <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0 text-[#B7791F] dark:text-[#F2B65D]" />
+            <span>{isBn ? t('about.aiBody') : BRANDING.aiDisclaimer}</span>
           </p>
         </div>
 
-        {fieldError && <p className="flex items-center gap-2 text-sm font-medium text-red-700 dark:text-red-300" role="alert"><Icon name="alert" className="h-4 w-4" />{fieldError}</p>}
+        {/* Side Analysis Guidance & Dual-Pipeline Summary */}
+        <aside className="space-y-4">
+          <section className="card p-5">
+            <p className="eyebrow">{t('analyzer.readinessEyebrow')}</p>
+            <h2 className="mt-1 font-display text-base font-bold text-[#172B43] dark:text-[#EDF3FA]">
+              {t('analyzer.readinessTitle')}
+            </h2>
+            <ul className="mt-4 space-y-3 text-xs">
+              <li className="flex items-center justify-between gap-2 rounded-xl border border-[#DFE6EF] bg-[#F5F7FB] px-3 py-2.5 dark:border-[#2A3C53] dark:bg-[#0B1422]">
+                <span className="font-medium text-[#63748A] dark:text-[#A4B3C5]">
+                  {t('analyzer.readinessHeadline')}
+                </span>
+                <span className={`font-semibold ${headline.trim() ? 'text-[#25866E] dark:text-[#34C79B]' : 'text-[#63748A] dark:text-[#8EA0B5]'}`}>
+                  {headline.trim() ? t('common.ready') : t('common.optional')}
+                </span>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-xl border border-[#DFE6EF] bg-[#F5F7FB] px-3 py-2.5 dark:border-[#2A3C53] dark:bg-[#0B1422]">
+                <span className="font-medium text-[#63748A] dark:text-[#A4B3C5]">
+                  {t('analyzer.readinessWords')}
+                </span>
+                <span className={`font-mono font-semibold tabular-nums ${wordCount >= 25 ? 'text-[#25866E] dark:text-[#34C79B]' : 'text-[#B7791F] dark:text-[#F2B65D]'}`}>
+                  {wordCount} {t('common.words')}
+                </span>
+              </li>
+              <li className="flex items-center justify-between gap-2 rounded-xl border border-[#DFE6EF] bg-[#F5F7FB] px-3 py-2.5 dark:border-[#2A3C53] dark:bg-[#0B1422]">
+                <span className="font-medium text-[#63748A] dark:text-[#A4B3C5]">
+                  {t('analyzer.readinessBangla')}
+                </span>
+                <span className={`font-semibold ${hasBanglaChars ? 'text-[#25866E] dark:text-[#34C79B]' : 'text-[#63748A] dark:text-[#8EA0B5]'}`}>
+                  {hasBanglaChars ? t('common.detected') : t('common.waiting')}
+                </span>
+              </li>
+            </ul>
+          </section>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 dark:border-slate-800 pt-5">
-          <button
-            type="submit" disabled={loading || !modelReady}
-            className="btn-primary px-7 py-3.5"
-          >
-            {loading ? (
-              <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />{t('analyzer.analyzing')}</>
-            ) : (
-              <><Icon name="search" className="h-4 w-4" /> {t('analyzer.analyze')}</>
-            )}
-          </button>
-          <button
-            type="button" onClick={handleClear}
-            className="btn-ghost"
-          >
-            {t('analyzer.clear')}
-          </button>
-          {!modelReady && health && (
-            <p className="flex items-center gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-200"><Icon name="alert" className="h-4 w-4" />{t('analyzer.disabled')}</p>
-          )}
-        </div>
-      </form>
+          <section className="card p-5">
+            <p className="eyebrow">{t('analyzer.pipelineEyebrow')}</p>
+            <h2 className="mt-1 font-display text-base font-bold text-[#172B43] dark:text-[#EDF3FA]">
+              {t('analyzer.pipelineTitle')}
+            </h2>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              {PIPELINE_STEPS.map((st) => (
+                <div key={st.num} className="flex items-center gap-2 rounded-xl border border-[#DFE6EF] bg-[#F5F7FB] px-2.5 py-2 text-xs dark:border-[#2A3C53] dark:bg-[#0B1422]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EAF7F8] font-mono text-xs font-bold text-[#167C83] dark:bg-[#42C8D3]/15 dark:text-[#42C8D3]">
+                    {st.num}
+                  </span>
+                  <span className="font-semibold text-[#172B43] dark:text-[#EDF3FA]">{t(st.labelKey)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
 
-      <p
-        data-testid="analyzer-ai-disclaimer"
-        className="mt-4 flex items-start gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-950"
-      >
-        <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-        <span>{BRANDING.aiDisclaimer}</span>
-      </p>
+          <section className="card p-5">
+            <p className="eyebrow">{t('analyzer.noticeEyebrow')}</p>
+            <h2 className="mt-1 font-display text-base font-bold text-[#172B43] dark:text-[#EDF3FA]">
+              {t('analyzer.noticeTitle')}
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#63748A] dark:text-[#A4B3C5]">
+              {t('analyzer.noticeBody')}
+            </p>
+          </section>
+        </aside>
+      </div>
     </div>
   )
 }

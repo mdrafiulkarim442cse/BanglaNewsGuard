@@ -154,7 +154,8 @@
         "macro_f1": 0.9473,
         "macro_precision": 0.9487,
         "macro_recall": 0.9474,
-        "latency_ms_per_article": 0.616,
+        "latency_ms_per_article": 0.406,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9735,
@@ -186,6 +187,8 @@
         "brier_score": 0.0604,
         "ece": 0.1422,
         "log_loss": 0.2416,
+        "roc_auc": 0.9891,
+        "pr_auc": 0.9864,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -294,7 +297,8 @@
         "macro_f1": 0.9511,
         "macro_precision": 0.9522,
         "macro_recall": 0.9511,
-        "latency_ms_per_article": 0.853,
+        "latency_ms_per_article": 0.453,
+        "single_article_latency_ms": 0.872,
         "per_class": {
           "0": {
             "precision": 0.9737,
@@ -326,6 +330,8 @@
         "brier_score": 0.0436,
         "ece": 0.0846,
         "log_loss": 0.1762,
+        "roc_auc": 0.9905,
+        "pr_auc": 0.9886,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -435,7 +441,8 @@
         "macro_f1": 0.9586,
         "macro_precision": 0.9589,
         "macro_recall": 0.9586,
-        "latency_ms_per_article": 2.641,
+        "latency_ms_per_article": 1.66,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9692,
@@ -467,6 +474,8 @@
         "brier_score": 0.0442,
         "ece": 0.0874,
         "log_loss": 0.1797,
+        "roc_auc": 0.99,
+        "pr_auc": 0.9878,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -576,7 +585,8 @@
         "macro_f1": 0.9524,
         "macro_precision": 0.9526,
         "macro_recall": 0.9524,
-        "latency_ms_per_article": 4.396,
+        "latency_ms_per_article": 2.471,
+        "single_article_latency_ms": 8.168,
         "per_class": {
           "0": {
             "precision": 0.9616,
@@ -608,6 +618,8 @@
         "brier_score": 0.0362,
         "ece": 0.0217,
         "log_loss": 0.1266,
+        "roc_auc": 0.9898,
+        "pr_auc": 0.9879,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -717,7 +729,8 @@
         "macro_f1": 0.9511,
         "macro_precision": 0.9522,
         "macro_recall": 0.9511,
-        "latency_ms_per_article": 0.883,
+        "latency_ms_per_article": 0.453,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9737,
@@ -749,6 +762,8 @@
         "brier_score": 0.0407,
         "ece": 0.0833,
         "log_loss": 0.1642,
+        "roc_auc": 0.9916,
+        "pr_auc": 0.9899,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -858,7 +873,8 @@
         "macro_f1": 0.9561,
         "macro_precision": 0.957,
         "macro_recall": 0.9561,
-        "latency_ms_per_article": 0.674,
+        "latency_ms_per_article": 0.415,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9764,
@@ -887,6 +903,8 @@
           "0",
           "1"
         ],
+        "roc_auc": 0.9919,
+        "pr_auc": 0.9904,
         "length_subgroups": {
           "short_lt_60w": {
             "n": 231,
@@ -932,7 +950,8 @@
         "macro_f1": 0.9498,
         "macro_precision": 0.9512,
         "macro_recall": 0.9499,
-        "latency_ms_per_article": 0.534,
+        "latency_ms_per_article": 0.372,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9761,
@@ -964,6 +983,8 @@
         "brier_score": 0.0597,
         "ece": 0.1381,
         "log_loss": 0.2373,
+        "roc_auc": 0.9887,
+        "pr_auc": 0.986,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -1072,7 +1093,8 @@
         "macro_f1": 0.9183,
         "macro_precision": 0.9239,
         "macro_recall": 0.9185,
-        "latency_ms_per_article": 0.324,
+        "latency_ms_per_article": 0.153,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9718,
@@ -1104,6 +1126,8 @@
         "brier_score": 0.0797,
         "ece": 0.1651,
         "log_loss": 0.2956,
+        "roc_auc": 0.9851,
+        "pr_auc": 0.9845,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -1214,7 +1238,8 @@
         "macro_f1": 0.9673,
         "macro_precision": 0.9693,
         "macro_recall": 0.9665,
-        "latency_ms_per_article": 0.558,
+        "latency_ms_per_article": 0.355,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9918,
@@ -1246,6 +1271,8 @@
         "brier_score": 0.0597,
         "ece": 0.155,
         "log_loss": 0.2455,
+        "roc_auc": 0.9869,
+        "pr_auc": 0.9701,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -1354,7 +1381,8 @@
         "macro_f1": 0.9647,
         "macro_precision": 0.9667,
         "macro_recall": 0.964,
-        "latency_ms_per_article": 1.647,
+        "latency_ms_per_article": 0.326,
+        "single_article_latency_ms": 0.7,
         "per_class": {
           "0": {
             "precision": 0.989,
@@ -1386,6 +1414,8 @@
         "brier_score": 0.0413,
         "ece": 0.0907,
         "log_loss": 0.1792,
+        "roc_auc": 0.9875,
+        "pr_auc": 0.9709,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -1495,7 +1525,8 @@
         "macro_f1": 0.9698,
         "macro_precision": 0.971,
         "macro_recall": 0.9693,
-        "latency_ms_per_article": 3.109,
+        "latency_ms_per_article": 1.57,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9865,
@@ -1527,6 +1558,8 @@
         "brier_score": 0.0324,
         "ece": 0.0602,
         "log_loss": 0.1423,
+        "roc_auc": 0.9883,
+        "pr_auc": 0.9733,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -1636,7 +1669,8 @@
         "macro_f1": 0.9648,
         "macro_precision": 0.9659,
         "macro_recall": 0.9642,
-        "latency_ms_per_article": 4.008,
+        "latency_ms_per_article": 2.678,
+        "single_article_latency_ms": 9.107,
         "per_class": {
           "0": {
             "precision": 0.9811,
@@ -1668,6 +1702,8 @@
         "brier_score": 0.027,
         "ece": 0.0141,
         "log_loss": 0.1189,
+        "roc_auc": 0.9876,
+        "pr_auc": 0.9733,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -1777,7 +1813,8 @@
         "macro_f1": 0.9648,
         "macro_precision": 0.9662,
         "macro_recall": 0.9641,
-        "latency_ms_per_article": 0.926,
+        "latency_ms_per_article": 0.535,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9837,
@@ -1809,6 +1846,8 @@
         "brier_score": 0.04,
         "ece": 0.0893,
         "log_loss": 0.1698,
+        "roc_auc": 0.9897,
+        "pr_auc": 0.9808,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -1918,7 +1957,8 @@
         "macro_f1": 0.9673,
         "macro_precision": 0.9693,
         "macro_recall": 0.9665,
-        "latency_ms_per_article": 0.625,
+        "latency_ms_per_article": 0.389,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9918,
@@ -1947,6 +1987,8 @@
           "0",
           "1"
         ],
+        "roc_auc": 0.9875,
+        "pr_auc": 0.9702,
         "length_subgroups": {
           "short_lt_60w": {
             "n": 203,
@@ -1992,7 +2034,8 @@
         "macro_f1": 0.9635,
         "macro_precision": 0.966,
         "macro_recall": 0.9626,
-        "latency_ms_per_article": 0.577,
+        "latency_ms_per_article": 0.384,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9917,
@@ -2024,6 +2067,8 @@
         "brier_score": 0.059,
         "ece": 0.1461,
         "log_loss": 0.2407,
+        "roc_auc": 0.9863,
+        "pr_auc": 0.9721,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -2132,7 +2177,8 @@
         "macro_f1": 0.9369,
         "macro_precision": 0.942,
         "macro_recall": 0.9357,
-        "latency_ms_per_article": 0.276,
+        "latency_ms_per_article": 0.141,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9799,
@@ -2164,6 +2210,8 @@
         "brier_score": 0.0776,
         "ece": 0.1829,
         "log_loss": 0.2942,
+        "roc_auc": 0.9865,
+        "pr_auc": 0.985,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -2274,7 +2322,8 @@
         "macro_f1": 0.2264,
         "macro_precision": 0.2951,
         "macro_recall": 0.4952,
-        "latency_ms_per_article": 0.671,
+        "latency_ms_per_article": 0.271,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.3,
@@ -2306,6 +2355,8 @@
         "brier_score": 0.487,
         "ece": 0.543,
         "log_loss": 1.2994,
+        "roc_auc": 0.7202,
+        "pr_auc": 0.6715,
         "reliability_bins": [
           {
             "bin": "0.3-0.4",
@@ -2396,7 +2447,8 @@
         "macro_f1": 0.2292,
         "macro_precision": 0.3786,
         "macro_recall": 0.4957,
-        "latency_ms_per_article": 0.601,
+        "latency_ms_per_article": 0.326,
+        "single_article_latency_ms": 0.957,
         "per_class": {
           "0": {
             "precision": 0.4667,
@@ -2428,6 +2480,8 @@
         "brier_score": 0.5274,
         "ece": 0.581,
         "log_loss": 1.4912,
+        "roc_auc": 0.7609,
+        "pr_auc": 0.7079,
         "reliability_bins": [
           {
             "bin": "0.2-0.3",
@@ -2525,7 +2579,8 @@
         "macro_f1": 0.2341,
         "macro_precision": 0.4708,
         "macro_recall": 0.4986,
-        "latency_ms_per_article": 2.224,
+        "latency_ms_per_article": 1.274,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.65,
@@ -2557,6 +2612,8 @@
         "brier_score": 0.5001,
         "ece": 0.5626,
         "log_loss": 1.3832,
+        "roc_auc": 0.7998,
+        "pr_auc": 0.742,
         "reliability_bins": [
           {
             "bin": "0.2-0.3",
@@ -2654,7 +2711,8 @@
         "macro_f1": 0.2531,
         "macro_precision": 0.5536,
         "macro_recall": 0.506,
-        "latency_ms_per_article": 2.625,
+        "latency_ms_per_article": 1.854,
+        "single_article_latency_ms": 9.358,
         "per_class": {
           "0": {
             "precision": 0.8125,
@@ -2686,6 +2744,8 @@
         "brier_score": 0.5712,
         "ece": 0.6174,
         "log_loss": 1.9869,
+        "roc_auc": 0.8298,
+        "pr_auc": 0.743,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -2795,7 +2855,8 @@
         "macro_f1": 0.2353,
         "macro_precision": 0.5528,
         "macro_recall": 0.502,
-        "latency_ms_per_article": 0.696,
+        "latency_ms_per_article": 0.512,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.8125,
@@ -2827,6 +2888,8 @@
         "brier_score": 0.5344,
         "ece": 0.5844,
         "log_loss": 1.557,
+        "roc_auc": 0.7437,
+        "pr_auc": 0.6532,
         "reliability_bins": [
           {
             "bin": "0.2-0.3",
@@ -2924,7 +2987,8 @@
         "macro_f1": 0.2452,
         "macro_precision": 0.5356,
         "macro_recall": 0.503,
-        "latency_ms_per_article": 0.53,
+        "latency_ms_per_article": 0.405,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.7778,
@@ -2953,6 +3017,8 @@
           "0",
           "1"
         ],
+        "roc_auc": 0.8305,
+        "pr_auc": 0.7613,
         "length_subgroups": {
           "short_lt_60w": {
             "n": 1051,
@@ -2998,7 +3064,8 @@
         "macro_f1": 0.2264,
         "macro_precision": 0.2951,
         "macro_recall": 0.4952,
-        "latency_ms_per_article": 0.596,
+        "latency_ms_per_article": 0.33,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.3,
@@ -3030,6 +3097,8 @@
         "brier_score": 0.4912,
         "ece": 0.5461,
         "log_loss": 1.3149,
+        "roc_auc": 0.7166,
+        "pr_auc": 0.6662,
         "reliability_bins": [
           {
             "bin": "0.3-0.4",
@@ -3120,7 +3189,8 @@
         "macro_f1": 0.231,
         "macro_precision": 0.5352,
         "macro_recall": 0.5007,
-        "latency_ms_per_article": 0.183,
+        "latency_ms_per_article": 0.135,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.7778,
@@ -3152,6 +3222,8 @@
         "brier_score": 0.4477,
         "ece": 0.5018,
         "log_loss": 1.1743,
+        "roc_auc": 0.6787,
+        "pr_auc": 0.5925,
         "reliability_bins": [
           {
             "bin": "0.3-0.4",
@@ -3244,7 +3316,8 @@
         "macro_f1": 0.831,
         "macro_precision": 0.8619,
         "macro_recall": 0.8467,
-        "latency_ms_per_article": 0.573,
+        "latency_ms_per_article": 0.471,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9947,
@@ -3276,6 +3349,8 @@
         "brier_score": 0.1224,
         "ece": 0.2583,
         "log_loss": 0.403,
+        "roc_auc": 0.9887,
+        "pr_auc": 0.9828,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -3384,7 +3459,8 @@
         "macro_f1": 0.8741,
         "macro_precision": 0.8882,
         "macro_recall": 0.8849,
-        "latency_ms_per_article": 0.571,
+        "latency_ms_per_article": 0.454,
+        "single_article_latency_ms": 0.667,
         "per_class": {
           "0": {
             "precision": 0.9915,
@@ -3416,6 +3492,8 @@
         "brier_score": 0.0932,
         "ece": 0.1908,
         "log_loss": 0.3194,
+        "roc_auc": 0.9889,
+        "pr_auc": 0.9833,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -3525,7 +3603,8 @@
         "macro_f1": 0.895,
         "macro_precision": 0.9025,
         "macro_recall": 0.9035,
-        "latency_ms_per_article": 2.023,
+        "latency_ms_per_article": 1.772,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9884,
@@ -3557,6 +3636,8 @@
         "brier_score": 0.0888,
         "ece": 0.193,
         "log_loss": 0.3108,
+        "roc_auc": 0.9888,
+        "pr_auc": 0.9831,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -3666,7 +3747,8 @@
         "macro_f1": 0.9239,
         "macro_precision": 0.925,
         "macro_recall": 0.9292,
-        "latency_ms_per_article": 3.522,
+        "latency_ms_per_article": 2.751,
+        "single_article_latency_ms": 8.61,
         "per_class": {
           "0": {
             "precision": 0.9825,
@@ -3698,6 +3780,8 @@
         "brier_score": 0.0565,
         "ece": 0.0668,
         "log_loss": 0.1929,
+        "roc_auc": 0.9861,
+        "pr_auc": 0.9776,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -3807,7 +3891,8 @@
         "macro_f1": 0.8733,
         "macro_precision": 0.8863,
         "macro_recall": 0.8838,
-        "latency_ms_per_article": 0.772,
+        "latency_ms_per_article": 0.607,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9869,
@@ -3839,6 +3924,8 @@
         "brier_score": 0.0913,
         "ece": 0.1618,
         "log_loss": 0.3097,
+        "roc_auc": 0.9842,
+        "pr_auc": 0.9785,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -3948,7 +4035,8 @@
         "macro_f1": 0.9068,
         "macro_precision": 0.9116,
         "macro_recall": 0.9142,
-        "latency_ms_per_article": 0.594,
+        "latency_ms_per_article": 0.441,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9878,
@@ -3977,6 +4065,8 @@
           "0",
           "1"
         ],
+        "roc_auc": 0.9879,
+        "pr_auc": 0.9817,
         "length_subgroups": {
           "short_lt_60w": {
             "n": 684,
@@ -4022,7 +4112,8 @@
         "macro_f1": 0.8179,
         "macro_precision": 0.8544,
         "macro_recall": 0.8351,
-        "latency_ms_per_article": 0.643,
+        "latency_ms_per_article": 0.414,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9945,
@@ -4054,6 +4145,8 @@
         "brier_score": 0.1225,
         "ece": 0.2562,
         "log_loss": 0.401,
+        "roc_auc": 0.9886,
+        "pr_auc": 0.9828,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -4162,7 +4255,8 @@
         "macro_f1": 0.7749,
         "macro_precision": 0.8332,
         "macro_recall": 0.7982,
-        "latency_ms_per_article": 0.196,
+        "latency_ms_per_article": 0.163,
+        "single_article_latency_ms": null,
         "per_class": {
           "0": {
             "precision": 0.9963,
@@ -4194,6 +4288,8 @@
         "brier_score": 0.148,
         "ece": 0.252,
         "log_loss": 0.4654,
+        "roc_auc": 0.9696,
+        "pr_auc": 0.9605,
         "reliability_bins": [
           {
             "bin": "0.0-0.1",
@@ -4432,6 +4528,58 @@
           "<60w": 0,
           "60_149w": 1,
           ">=150w": 8
+        }
+      }
+    },
+    "time_based_candidate_lsa": {
+      "split": "time_based_candidate_lsa",
+      "n_eval": 2447,
+      "total_errors": 186,
+      "error_rate": 0.076,
+      "false_positives_fake_as_real": {
+        "count": 165,
+        "mean_confidence": 0.7238,
+        "mean_content_words": 135.0,
+        "by_domain": {
+          "Facebook Page": 115,
+          "Earki.com": 36,
+          "Prothom Alo": 5,
+          "Independent News": 3,
+          "Jamuna TV": 2,
+          "Ittefaq": 2,
+          "News 24": 2
+        },
+        "by_f_type": {
+          "Fabricated": 110,
+          "Satire": 36,
+          "Clickbaits": 14,
+          "Altered": 5
+        },
+        "by_length_bucket": {
+          "<60w": 61,
+          "60_149w": 48,
+          ">=150w": 56
+        }
+      },
+      "false_negatives_real_as_fake": {
+        "count": 21,
+        "mean_confidence": 0.7178,
+        "mean_content_words": 258.1,
+        "by_domain": {
+          "Ittefaq": 8,
+          "Samakal": 4,
+          "Prothom Alo": 4,
+          "Independent News": 2,
+          "News 24": 2,
+          "BBC News": 1
+        },
+        "by_f_type": {
+          "Not Applicable": 21
+        },
+        "by_length_bucket": {
+          "<60w": 0,
+          "60_149w": 4,
+          ">=150w": 17
         }
       }
     }

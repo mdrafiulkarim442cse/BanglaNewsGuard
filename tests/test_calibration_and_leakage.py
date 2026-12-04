@@ -146,7 +146,12 @@ def test_v1_branding_and_version_consistency(tmp_path):
     with TestClient(app) as client:
         r_root = client.get("/")
         assert r_root.status_code == 200
-        rb = r_root.json()
+        assert "text/html" in r_root.headers.get("content-type", "")
+        assert "BanglaNewsGuard" in r_root.text
+
+        r_status = client.get("/api/status")
+        assert r_status.status_code == 200
+        rb = r_status.json()
         assert rb["version"] == "v1.0"
         assert rb["developer"] == "Md. Rafiul Karim"
         assert rb["copyright"] == "© 2026 Md. Rafiul Karim. All rights reserved."

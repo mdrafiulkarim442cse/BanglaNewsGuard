@@ -185,17 +185,12 @@ if (sub === 'setup') {
 } else if (sub === 'dev') {
   await cmdDev()
 } else if (sub === 'test') {
-  cmdPython([
-    '-m',
-    'pytest',
-    'backend/tests/test_api.py',
-    'tests/test_ml_pipeline.py',
-    'tests/test_explainability.py',
-    'tests/test_relation_stress.py',
-    'tests/test_ultimate_verification.py',
-    'tests/test_sample_loader.py',
-    '-v',
-  ])
+  const py = fs.existsSync(VENV_PY) ? VENV_PY : (findSystemPython()?.[0] || 'python')
+  const pyStatus = runSync(py, ['-m', 'pytest', '-v'])
+  if (pyStatus !== 0) process.exit(pyStatus)
+  const nodeStatus = runSync(NPM, ['--prefix', 'frontend', 'run', 'test'])
+  if (nodeStatus !== 0) process.exit(nodeStatus)
+  process.exit(runSync(NPM, ['--prefix', 'frontend', 'run', 'test:vitest']))
 } else if (sub === 'integration') {
   cmdPython(['scripts/run_integration_tests.py'])
 } else {

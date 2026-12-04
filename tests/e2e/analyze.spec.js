@@ -21,11 +21,11 @@ test('sample article analyzes end-to-end and shows a verdict', async ({ page }) 
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL(/\/result\/\d+$/)
 
-  // Verdict: the result card states Fake-like or Real-like.
-  await expect(page.getByText(/Fake-like|Real-like/).first()).toBeVisible()
+  // Verdict: the result card states ভুয়া-সদৃশ/সত্য-সদৃশ (in bn) or Fake-like/Real-like (in en).
+  await expect(page.getByText(/ভুয়া-সদৃশ|সত্য-সদৃশ|Fake-like|Real-like/).first()).toBeVisible()
   // Calibrated confidence, displayed capped at 99.9% (never 100%).
   await expect(page.getByTestId('confidence-pct-label')).toHaveText(/\d+\.\d%/)
-  await expect(page.getByText('Calibrated: sigmoid')).toBeVisible()
+  await expect(page.getByText(/(ক্যালিব্রেটেড|Calibrated): sigmoid/)).toBeVisible()
   // Bilingual plain-language explanation is present for a fresh analysis.
   await expect(page.getByTestId('explanation-summary-card')).toBeVisible()
   // The in-corpus sample reminder is shown for dataset samples.

@@ -39,12 +39,14 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression, SGDClassifier
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
     balanced_accuracy_score,
     brier_score_loss,
     classification_report,
     confusion_matrix,
     f1_score,
     log_loss,
+    roc_auc_score,
 )
 from sklearn.model_selection import (
     GroupKFold,
@@ -303,10 +305,26 @@ def _tune_c_pipeline(
     return Pipeline([(step_name, final_feat), ("clf", final_clf)]), f"C={best_c}", val_scores
 
 
-def evaluate(model, X_test, y_test, name: str, *, content_words=None) -> dict:
+def evaluate(
+    model,
+    X_test,
+    y_test,
+    name: str,
+    *,
+    content_words=None,
+    measure_single_latency: bool = False,
+) -> dict:
     t0 = pytime.perf_counter()
     pred = model.predict(X_test)
     ms_per_item = ((pytime.perf_counter() - t0) / max(1, len(y_test))) * 1000.0
+    single_ms = None
+    if measure_single_latency and len(X_test) > 0:
+        sample_seq = [X_test[i % len(X_test)] for i in range(min(25, len(X_test)))]
+        _fn = model.predict_proba if hasattr(model, "predict_proba") else model.predict
+        ts = pytime.perf_counter()
+        for item in sample_seq:
+            _fn([item])
+        single_ms = round(float(((pytime.perf_counter() - ts) / len(sample_seq)) * 1000.0), 3)
     yt_arr = np.asarray(y_test)
     yp_arr = np.asarray(pred)
     n_correct = int((yt_arr == yp_arr).sum())
@@ -323,6 +341,7 @@ def evaluate(model, X_test, y_test, name: str, *, content_words=None) -> dict:
         "macro_precision": round(float(rep["macro avg"]["precision"]), 4),
         "macro_recall": round(float(rep["macro avg"]["recall"]), 4),
         "latency_ms_per_article": round(float(ms_per_item), 3),
+        "single_article_latency_ms": single_ms,
         "per_class": {
             str(k): {
                 "precision": round(float(v["precision"]), 4),
@@ -344,6 +363,9 @@ def evaluate(model, X_test, y_test, name: str, *, content_words=None) -> dict:
             out["brier_score"] = round(float(brier_score_loss(y_test, p)), 4)
             out["ece"] = _ece_score(y_test, p)
             out["log_loss"] = round(float(log_loss(y_test, np.clip(p, 1e-6, 1 - 1e-6), labels=[0, 1])), 4)
+            if len(uniq_classes) == 2:
+                out["roc_auc"] = round(float(roc_auc_score(y_test, p)), 4)
+                out["pr_auc"] = round(float(average_precision_score(y_test, p)), 4)
             bins = []
             for lo in np.arange(0, 1.0, 0.1):
                 m = (p >= lo) & (p < lo + 0.1)
@@ -357,6 +379,10 @@ def evaluate(model, X_test, y_test, name: str, *, content_words=None) -> dict:
             out["reliability_bins"] = bins
         out["mean_max_prob"] = round(float(np.max(proba, axis=1).mean()), 4)
         out["low_confidence_rate_lt_0.60"] = round(float((np.max(proba, axis=1) < 0.60).mean()), 4)
+    elif hasattr(model, "decision_function") and len(uniq_classes) == 2:
+        scores = model.decision_function(X_test)
+        out["roc_auc"] = round(float(roc_auc_score(y_test, scores)), 4)
+        out["pr_auc"] = round(float(average_precision_score(y_test, scores)), 4)
 
     if content_words is not None:
         cw = np.asarray(content_words)
@@ -771,6 +797,11 @@ def run_calibration_and_threshold_study(
     *,
     X_grp_te=None,
     y_grp_te=None,
+    X_time_tr=None,
+    y_time_tr=None,
+    cw_rand_te=None,
+    cw_time_te=None,
+    lsa_C: float = 1.0,
 ) -> dict:
     """§7 Leak-free 3-way calibration comparison (Raw vs Platt vs Isotonic) & validation-based threshold selection.
 
@@ -779,6 +810,8 @@ def run_calibration_and_threshold_study(
       2. cal_fit    (~20%): fits Platt Sigmoid & Isotonic calibrators (prefit base model)
       3. cal_val    (~20%): untouched held-out validation split for calibrator selection,
                             confidence threshold sweep, and in-distribution OOV quantiles.
+    When X_time_tr / y_time_tr (Date <= 2023-12-31) are supplied, all time_test calibration
+    metrics are fitted strictly on a separate temporal 3-way partition (zero temporal overlap).
     """
     all_tr = np.arange(len(y_tr))
     train_base_idx, cal_rem_idx = train_test_split(
@@ -809,13 +842,44 @@ def run_calibration_and_threshold_study(
     iso_clf.fit(Z_cal_fit, y_cal_fit)
     iso_pipe = Pipeline([("tfidf", vec), ("clf", iso_clf)])
 
+    svc_raw = LinearSVC(C=1.0, max_iter=3000, random_state=SEED)
+    svc_raw.fit(Z_base, y_base)
+    svc_platt = CalibratedClassifierCV(svc_raw, method="sigmoid", cv="prefit")
+    svc_platt.fit(Z_cal_fit, y_cal_fit)
+    svc_cal_pipe = Pipeline([("tfidf", vec), ("clf", svc_platt)])
+
+    # Strict zero-overlap temporal calibration models when pre-2024 training split is provided
+    temporal_split_counts = None
+    time_pipes = {"raw_logreg": raw_pipe, "platt_sigmoid": platt_pipe, "isotonic": iso_pipe, "linear_svc_platt": svc_cal_pipe}
+    if X_time_tr is not None and y_time_tr is not None:
+        all_t = np.arange(len(y_time_tr))
+        t_base_idx, t_rem_idx = train_test_split(all_t, test_size=0.40, random_state=SEED, stratify=y_time_tr)
+        t_fit_idx, t_val_idx = train_test_split(t_rem_idx, test_size=0.50, random_state=SEED, stratify=y_time_tr[t_rem_idx])
+        assert set(t_base_idx.tolist()).isdisjoint(set(t_fit_idx.tolist()))
+        temporal_split_counts = {"train_base": int(len(t_base_idx)), "cal_fit": int(len(t_fit_idx)), "cal_val": int(len(t_val_idx))}
+        vec_t = TfidfVectorizer(**VECTORIZER)
+        Zt_base = vec_t.fit_transform(X_time_tr[t_base_idx])
+        Zt_fit = vec_t.transform(X_time_tr[t_fit_idx])
+        yt_base, yt_fit = y_time_tr[t_base_idx], y_time_tr[t_fit_idx]
+        base_clf_t = LogisticRegression(C=prod_C, max_iter=1000, random_state=SEED).fit(Zt_base, yt_base)
+        platt_t = CalibratedClassifierCV(base_clf_t, method="sigmoid", cv="prefit").fit(Zt_fit, yt_fit)
+        iso_t = CalibratedClassifierCV(base_clf_t, method="isotonic", cv="prefit").fit(Zt_fit, yt_fit)
+        svc_t = LinearSVC(C=1.0, max_iter=3000, random_state=SEED).fit(Zt_base, yt_base)
+        svc_platt_t = CalibratedClassifierCV(svc_t, method="sigmoid", cv="prefit").fit(Zt_fit, yt_fit)
+        time_pipes = {
+            "raw_logreg": Pipeline([("tfidf", vec_t), ("clf", base_clf_t)]),
+            "platt_sigmoid": Pipeline([("tfidf", vec_t), ("clf", platt_t)]),
+            "isotonic": Pipeline([("tfidf", vec_t), ("clf", iso_t)]),
+            "linear_svc_platt": Pipeline([("tfidf", vec_t), ("clf", svc_platt_t)]),
+        }
+
     pipes = {"raw_logreg": raw_pipe, "platt_sigmoid": platt_pipe, "isotonic": iso_pipe}
     cal_metrics = {}
     for mname, pipe in pipes.items():
         cal_metrics[mname] = {
             "val_calibration": evaluate(pipe, X_tr[cal_val_idx], y_cal_val, f"{mname}_cal_val"),
-            "random_test": evaluate(pipe, X_te, y_te, f"{mname}_random"),
-            "time_test": evaluate(pipe, X_time_te, y_time_te, f"{mname}_time"),
+            "random_test": evaluate(pipe, X_te, y_te, f"{mname}_random", content_words=cw_rand_te, measure_single_latency=True),
+            "time_test": evaluate(time_pipes[mname], X_time_te, y_time_te, f"{mname}_time", content_words=cw_time_te, measure_single_latency=True),
         }
 
     # Select best calibrator strictly on DISJOINT cal_val using proper scoring rule (Log-Loss, Brier, ECE)
@@ -830,17 +894,41 @@ def run_calibration_and_threshold_study(
     best_cal_name = min(val_scores, key=lambda k: val_scores[k])
     best_pipe = pipes[best_cal_name]
 
-    # Disjoint Platt calibration benchmark on LinearSVC margins
-    svc_raw = LinearSVC(C=1.0, max_iter=3000, random_state=SEED)
-    svc_raw.fit(Z_base, y_base)
-    svc_platt = CalibratedClassifierCV(svc_raw, method="sigmoid", cv="prefit")
-    svc_platt.fit(Z_cal_fit, y_cal_fit)
-    svc_cal_pipe = Pipeline([("tfidf", vec), ("clf", svc_platt)])
     cal_metrics["linear_svc_platt"] = {
         "val_calibration": evaluate(svc_cal_pipe, X_tr[cal_val_idx], y_cal_val, "linear_svc_platt_cal_val"),
-        "random_test": evaluate(svc_cal_pipe, X_te, y_te, "linear_svc_platt_random"),
-        "time_test": evaluate(svc_cal_pipe, X_time_te, y_time_te, "linear_svc_platt_time"),
+        "random_test": evaluate(svc_cal_pipe, X_te, y_te, "linear_svc_platt_random", content_words=cw_rand_te),
+        "time_test": evaluate(time_pipes["linear_svc_platt"], X_time_te, y_time_te, "linear_svc_platt_time", content_words=cw_time_te),
     }
+
+    # Candidate Word+Char+TruncatedSVD(64) LSA under IDENTICAL disjoint 3-way calibration protocol
+    candidate_comparison = {}
+    if X_time_tr is not None and y_time_tr is not None:
+        lsa_feat_r = make_word_char_lsa_features(lsa_components=64, seed=SEED)
+        Zl_base = lsa_feat_r.fit_transform(X_tr[train_base_idx])
+        Zl_fit = lsa_feat_r.transform(X_tr[cal_fit_idx])
+        lsa_raw_r = LogisticRegression(C=lsa_C, max_iter=1000, random_state=SEED).fit(Zl_base, y_base)
+        lsa_platt_r = CalibratedClassifierCV(lsa_raw_r, method="sigmoid", cv="prefit").fit(Zl_fit, y_cal_fit)
+        lsa_raw_r_pipe = Pipeline([("features", lsa_feat_r), ("clf", lsa_raw_r)])
+        lsa_platt_r_pipe = Pipeline([("features", lsa_feat_r), ("clf", lsa_platt_r)])
+
+        lsa_feat_t = make_word_char_lsa_features(lsa_components=64, seed=SEED)
+        Zlt_base = lsa_feat_t.fit_transform(X_time_tr[t_base_idx])
+        Zlt_fit = lsa_feat_t.transform(X_time_tr[t_fit_idx])
+        lsa_raw_t = LogisticRegression(C=lsa_C, max_iter=1000, random_state=SEED).fit(Zlt_base, yt_base)
+        lsa_platt_t = CalibratedClassifierCV(lsa_raw_t, method="sigmoid", cv="prefit").fit(Zlt_fit, yt_fit)
+        lsa_raw_t_pipe = Pipeline([("features", lsa_feat_t), ("clf", lsa_raw_t)])
+        lsa_platt_t_pipe = Pipeline([("features", lsa_feat_t), ("clf", lsa_platt_t)])
+
+        candidate_comparison["word_char_lsa_raw"] = {
+            "val_calibration": evaluate(lsa_raw_r_pipe, X_tr[cal_val_idx], y_cal_val, "word_char_lsa_raw_cal_val"),
+            "random_test": evaluate(lsa_raw_r_pipe, X_te, y_te, "word_char_lsa_raw_random", content_words=cw_rand_te, measure_single_latency=True),
+            "time_test": evaluate(lsa_raw_t_pipe, X_time_te, y_time_te, "word_char_lsa_raw_time", content_words=cw_time_te, measure_single_latency=True),
+        }
+        candidate_comparison["word_char_lsa_platt"] = {
+            "val_calibration": evaluate(lsa_platt_r_pipe, X_tr[cal_val_idx], y_cal_val, "word_char_lsa_platt_cal_val"),
+            "random_test": evaluate(lsa_platt_r_pipe, X_te, y_te, "word_char_lsa_platt_random", content_words=cw_rand_te, measure_single_latency=True),
+            "time_test": evaluate(lsa_platt_t_pipe, X_time_te, y_time_te, "word_char_lsa_platt_time", content_words=cw_time_te, measure_single_latency=True),
+        }
 
     # Validation confidence-threshold sweep strictly on DISJOINT cal_val using selected calibrator
     val_probs = best_pipe.predict_proba(X_tr[cal_val_idx])
@@ -890,18 +978,22 @@ def run_calibration_and_threshold_study(
         "best_calibrator_on_validation": best_cal_name,
         "leakage_audit": {
             "leakage_fixed": True,
+            "temporal_leakage_fixed": bool(temporal_split_counts is not None),
             "split_counts": {
                 "train_base": int(len(train_base_idx)),
                 "cal_fit": int(len(cal_fit_idx)),
                 "cal_val": int(len(cal_val_idx)),
             },
+            "temporal_split_counts": temporal_split_counts,
             "fit_eval_overlap_count": 0,
             "note": (
                 "Base model trained strictly on train_base (~60%); calibrators fit strictly on cal_fit (~20%); "
-                "calibrator selection, confidence sweep, and OOV quantiles evaluated strictly on untouched cal_val (~20%)."
+                "calibrator selection, confidence sweep, and OOV quantiles evaluated strictly on untouched cal_val (~20%). "
+                "When temporal training indices are supplied, time_test calibration uses an isolated pre-2024 3-way split."
             ),
         },
         "calibration_comparison": cal_metrics,
+        "candidate_comparison": candidate_comparison,
         "confidence_threshold_sweep": conf_sweep,
         "oov_validation_quantiles": oov_summary,
         "selected_thresholds": {
@@ -1038,7 +1130,8 @@ def main() -> int:
     results_a = {}
     val_logs_a = {}
     error_analysis_a = {}
-    rand_tr_idx = rand_te_idx = time_te_idx = grp_te_idx = None
+    rand_tr_idx = rand_te_idx = time_tr_idx = time_te_idx = grp_te_idx = None
+    lsa_time_C = 1.0
     for split_name, tr, te in splits(df, y_fr, groups=df["Domain_norm"], near_dup_groups=df["near_dup_group"]):
         print(f"  [Module A] split={split_name} (n_tr={len(tr)}, n_te={len(te)})", flush=True)
         inner_groups = None
@@ -1050,7 +1143,7 @@ def main() -> int:
             grp_te_idx = te
             inner_groups = df["Domain_norm"].to_numpy()[tr]
         elif split_name == "time_based":
-            time_te_idx = te
+            time_tr_idx, time_te_idx = tr, te
         results_a[split_name] = {}
         cw_te = cw_arr[te]
 
@@ -1066,7 +1159,7 @@ def main() -> int:
             step_name="tfidf",
             groups=inner_groups,
         )
-        res_reg = evaluate(m_reg, X_hc[te], y_fr[te], "logreg_reg_tuned", content_words=cw_te)
+        res_reg = evaluate(m_reg, X_hc[te], y_fr[te], "logreg_reg_tuned", content_words=cw_te, measure_single_latency=True)
         res_reg["val_selected"] = reg_win
         results_a[split_name]["logreg_reg_tuned"] = res_reg
         if split_name in ("random_stratified", "source_grouped_domain", "time_based"):
@@ -1093,8 +1186,11 @@ def main() -> int:
             step_name="features",
             groups=inner_groups,
         )
-        res_lsa = evaluate(m_lsa, X_hc[te], y_fr[te], "logreg_word_char_lsa", content_words=cw_te)
+        res_lsa = evaluate(m_lsa, X_hc[te], y_fr[te], "logreg_word_char_lsa", content_words=cw_te, measure_single_latency=True)
         res_lsa["val_selected"] = lsa_win
+        if split_name == "time_based":
+            lsa_time_C = float(lsa_win.split("=")[1])
+            error_analysis_a["time_based_candidate_lsa"] = run_error_analysis(m_lsa, df.iloc[te], X_hc[te], y_fr[te], "time_based_candidate_lsa")
         results_a[split_name]["logreg_word_char_lsa"] = res_lsa
 
         # Separate Headline + Content TF-IDF FeatureUnion (§3C #5)
@@ -1326,6 +1422,11 @@ def main() -> int:
         prod_C,
         X_grp_te=X_hc[grp_te_idx] if grp_te_idx is not None else None,
         y_grp_te=y_fr[grp_te_idx] if grp_te_idx is not None else None,
+        X_time_tr=X_hc[time_tr_idx] if time_tr_idx is not None else None,
+        y_time_tr=y_fr[time_tr_idx] if time_tr_idx is not None else None,
+        cw_rand_te=cw_arr[rand_te_idx],
+        cw_time_te=cw_arr[time_te_idx],
+        lsa_C=lsa_time_C,
     )
     best_cal_method = cal_study["best_calibrator_on_validation"]
     cal_method_sklearn = "isotonic" if best_cal_method == "isotonic" else "sigmoid"
@@ -1587,6 +1688,41 @@ def main() -> int:
         "note": "Saved as headline_consistency.joblib & relation.joblib; overlap warnings never overwrite model predictions.",
     }, sample_pairs, alias_name="relation")
 
+    # Experimental calibrated Word+Char+LSA candidate artifact (saved separately; not promoted over interpretable Word pipeline)
+    lsa_cand_pipe = Pipeline([
+        ("features", make_word_char_lsa_features(lsa_components=64, seed=SEED)),
+        ("clf", CalibratedClassifierCV(LogisticRegression(C=lsa_time_C, max_iter=1000, random_state=SEED), method="sigmoid", cv=5)),
+    ])
+    lsa_cand_pipe.fit(X_hc, y_fr)
+    lsa_cal_comp = (cal_study.get("candidate_comparison") or {}).get("word_char_lsa_platt", {})
+    save_model_verified(lsa_cand_pipe, "fake_real_word_char_lsa", {
+        "model_version": "fake-real-word-char-lsa-exp-v1",
+        "promotion_status": "experimental_candidate",
+        "task": "fake_real",
+        "dataset_version": "BanglaFakeNews2025 v3",
+        "dataset_doi": "10.17632/c6hf7g5f3t.3",
+        "training_date": trained_at,
+        "feature_configuration": "FeatureUnion(word 1-2g 20k + char_wb 3-5g 15k + TruncatedSVD(64) scaled) + CalibratedClassifierCV(sigmoid, cv=5)",
+        "hyperparameters": {"classifier": "LogisticRegression", "C": lsa_time_C, "calibration_method": "sigmoid", "lsa_components": 64, "cv": 5},
+        "training_count": n_train_rand,
+        "validation_count": n_val_sub,
+        "test_count": n_test_rand,
+        "rows_refit_full": int(len(df)),
+        "random_seed": SEED,
+        "dataset_sha256": dataset_hashes,
+        "evaluation_metrics": {
+            "random_stratified": results_a["random_stratified"]["logreg_word_char_lsa"],
+            "source_grouped_domain": results_a["source_grouped_domain"]["logreg_word_char_lsa"],
+            "time_based": results_a["time_based"]["logreg_word_char_lsa"],
+            "calibrated_random_holdout": lsa_cal_comp.get("random_test"),
+            "calibrated_time_holdout_disjoint": lsa_cal_comp.get("time_test"),
+        },
+        "note": (
+            "Experimental candidate artifact retained separately from production: improves isolated temporal accuracy & Long Fake miss rate "
+            "but retains dense SVD/char_wb components (non-word XAI) and still collapses on unseen-publisher splits."
+        ),
+    }, sample_texts)
+
     # --- 8. Multi-Criterion Model Selection Decision Report (§11) ---
     raw_rand = cal_study["calibration_comparison"]["raw_logreg"]["random_test"]
     best_cal_rand = cal_study["calibration_comparison"][best_cal_method]["random_test"]
@@ -1601,14 +1737,15 @@ def main() -> int:
         ),
         "selected_production_module_b": "headline_consistency.joblib / relation.joblib (relation-paired-v2, Paired TF-IDF + 6 Pairwise Sim + Balanced LogReg)",
         "calibration_promoted_to_production": use_calibrated_prod,
+        "candidate_lsa_status": "experimental_candidate",
         "selection_rationale": [
             f"Group-aware nested validation selected regularization cleanly without inner-fold publisher or near-duplicate leakage (Random tuned {results_a['random_stratified']['logreg_reg_tuned']['accuracy']}, Time {results_a['time_based']['logreg_reg_tuned']['accuracy']}).",
             (
-                f"Disjoint 3-way calibration (train_base/cal_fit/cal_val = {cal_study['leakage_audit']['split_counts']['train_base']}/{cal_study['leakage_audit']['split_counts']['cal_fit']}/{cal_study['leakage_audit']['split_counts']['cal_val']}) confirmed {best_cal_method} beats raw LogReg cleanly: Random ECE dropped {raw_rand['ece']} -> {best_cal_rand['ece']}, Random Brier {raw_rand['brier_score']} -> {best_cal_rand['brier_score']}, Time ECE {raw_time['ece']} -> {best_cal_time['ece']}; linear XAI coefficients remain preserved via averaging fold weights."
+                f"Disjoint 3-way calibration (train_base/cal_fit/cal_val = {cal_study['leakage_audit']['split_counts']['train_base']}/{cal_study['leakage_audit']['split_counts']['cal_fit']}/{cal_study['leakage_audit']['split_counts']['cal_val']}; temporal time_test trained strictly pre-2024) confirmed {best_cal_method} beats raw LogReg cleanly: Random ECE dropped {raw_rand['ece']} -> {best_cal_rand['ece']}, Random Brier {raw_rand['brier_score']} -> {best_cal_rand['brier_score']}, Temporal ECE {raw_time['ece']} -> {best_cal_time['ece']}; whole-word linear XAI coefficients remain preserved via averaging fold weights."
                 if use_calibrated_prod
                 else f"Disjoint calibration kept uncalibrated LogisticRegression cleanly."
             ),
-            f"CPU-compatible Word+Char+TruncatedSVD LSA ({results_a['random_stratified']['logreg_word_char_lsa']['accuracy']}) and LinearSVC ({results_a['random_stratified']['svc_headline_content']['accuracy']}) were compared against Word TF-IDF; BanglaBERT/mBERT fine-tuning is documented via Colab script because torch/transformers are not installed on this 7.68 GB RAM CPU host.",
+            f"CPU-compatible Word+Char+TruncatedSVD(64) LSA candidate ({results_a['time_based']['logreg_word_char_lsa']['accuracy']} time / {results_a['random_stratified']['logreg_word_char_lsa']['accuracy']} random) improves temporal robustness but adds dense SVD/char_wb dimensions (partial non-word XAI) and fails unseen publishers ({results_a['source_grouped_domain']['logreg_word_char_lsa']['accuracy']}), so it is retained as an experimental artifact.",
             f"Unseen-publisher generalization remains constrained by dataset domain confounding (Cramér's V=0.9862): canonical grouped {results_a['source_grouped_domain']['logreg_reg_tuned']['accuracy']}; nested SGKF(5) pooled OOF Acc {sg_oof['accuracy']} (Bal Acc {sg_oof['balanced_accuracy']}, Macro-F1 {sg_oof['macro_f1']}).",
         ],
         "candidates": [
@@ -1621,9 +1758,14 @@ def main() -> int:
                 "near_dup_grouped_acc": results_a["near_duplicate_grouped"][mname]["accuracy"],
                 "brier_random": results_a["random_stratified"][mname].get("brier_score"),
                 "ece_random": results_a["random_stratified"][mname].get("ece"),
+                "roc_auc_random": results_a["random_stratified"][mname].get("roc_auc"),
+                "pr_auc_random": results_a["random_stratified"][mname].get("pr_auc"),
+                "roc_auc_time": results_a["time_based"][mname].get("roc_auc"),
+                "pr_auc_time": results_a["time_based"][mname].get("pr_auc"),
                 "latency_ms_per_item": results_a["random_stratified"][mname]["latency_ms_per_article"],
+                "single_article_latency_ms": results_a["random_stratified"][mname].get("single_article_latency_ms"),
                 "native_probabilities": "svc" not in mname,
-                "exact_word_xai": True,
+                "exact_word_xai": "lsa" not in mname,
             }
             for mname in ("logreg_reg_tuned", "logreg_word_char", "logreg_word_char_lsa", "logreg_separate_hc", "svc_headline_content", "logreg_headline_content", "logreg_content_only", "logreg_fixed_100w")
         ],

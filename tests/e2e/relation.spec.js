@@ -22,9 +22,9 @@ test('sample result shows the headline–content relation display', async ({ pag
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL(/\/result\/\d+$/)
 
-  await expect(page.getByText(/Headline.Content Consistency/)).toBeVisible()
+  await expect(page.getByText(/শিরোনাম–সংবাদ সামঞ্জস্য|Headline.Content Consistency/).first()).toBeVisible()
   // One of the three triage outcomes is shown as the combined assessment.
-  await expect(page.getByText(/Combined Assessment: (Related|Possibly Unrelated|Insufficient Evidence)/)).toBeVisible()
+  await expect(page.getByText(/সম্মিলিত মূল্যায়ন: (সম্পর্কিত|সম্ভাব্য অসম্পর্কিত|অপর্যাপ্ত প্রমাণ)|Combined Assessment: (Related|Possibly Unrelated|Insufficient Evidence)/)).toBeVisible()
 })
 
 test('mismatched headline and content shows Possibly Unrelated', async ({ page }) => {
@@ -35,8 +35,8 @@ test('mismatched headline and content shows Possibly Unrelated', async ({ page }
   await page.locator('form button[type="submit"]').click()
   await expect(page).toHaveURL(/\/result\/\d+$/)
 
-  await expect(page.getByText(/Headline.Content Consistency/)).toBeVisible()
-  await expect(page.getByText('Possibly Unrelated')).toBeVisible()
-  await expect(page.getByText('Unmatched headline terms')).toBeVisible()
-  await expect(page.getByText(/Possible Headline.Content Mismatch Warning/)).toBeVisible()
+  await expect(page.getByText(/শিরোনাম–সংবাদ সামঞ্জস্য|Headline.Content Consistency/).first()).toBeVisible()
+  await expect(page.getByText('সম্ভাব্য অসম্পর্কিত', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('অমিল শিরোনাম শব্দ:', { exact: true })).toBeVisible()
+  await expect(page.getByText(/সম্ভাব্য শিরোনাম–মূলপাঠ অমিল সতর্কতা|Possible Headline.Content Mismatch Warning/)).toBeVisible()
 })

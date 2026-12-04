@@ -1,15 +1,15 @@
 # ML Experiments — Ultimate Optimization, Calibration & Threshold Selection
 
-- **Trained at:** 2026-12-02T21:29:43.220520+00:00 (Seed `42`, scikit-learn `1.5.2`)
+- **Trained at:** 2026-12-03T20:42:52.272649+00:00 (Seed `42`, scikit-learn `1.5.2`)
 - **Rows:** `3987` normalized-dedup rows (`3946` near-dup clusters; `22` canonical domains).
 - **Date Anomaly (§8):** `Article ID 1417` (`2026-12-18`, Real) excluded cleanly from `time_based` holdout (`n=2447`).
-- **Production SHA-256:** `fake_real_production.joblib` (`93f254719cd8a32c...`, `fake-real-v3-sigmoid`), `headline_consistency.joblib` (`b8859c4f25e5d661...`).
+- **Production SHA-256:** `fake_real_production.joblib` (`b9dc384160a2a6ba...`, `fake-real-v3-sigmoid`), `headline_consistency.joblib` (`e9b814c07eca2340...`).
 - **Validation-Selected Thresholds (§6 & §7):** `confidence >= 0.55`, `OOV <= 0.5`, `short_words < 25`, `overlap_score >= 0.42`, `calibrator = platt_sigmoid`.
 
 ## Headline Holdout Summary
 
 - **Module A Random (`n=798`):** Word LogReg `95.11%`, Word+Char `95.86%`, Word+Char+LSA `95.24%`, Separate H+C `95.11%`, LinearSVC `95.61%`.
-- **Module A Calibrated Production (`platt_sigmoid`):** Random Acc `95.24%` (`ECE=0.0181`, `Brier=0.0364` vs raw `ECE=0.1065`), Time Acc `98.45%` (`ECE=0.0161`, `Brier=0.0133`).
+- **Module A Calibrated Production (`platt_sigmoid`):** Random Acc `95.24%` (`ECE=0.0181`, `Brier=0.0364` vs raw `ECE=0.1065`), Time Acc `93.34%` (`ECE=0.0589`, `Brier=0.0492`).
 - **Module A Near-Dup Grouped (`n=797`):** Word LogReg `96.49%` (Macro-F1 `96.47%`).
 - **Module A Canonical Grouped (`n=2036`):** `29.17%` (`Macro-F1 22.92%`); Nested SGKF(5) pooled OOF Acc `50.51%` (Bal Acc `50.53%`, Macro-F1 `35.85%`).
 - **Module A Time-Based Clean (`n=2447`):** Word LogReg `87.41%`, Word+Char+LSA `92.40%`, LinearSVC `90.68%`.

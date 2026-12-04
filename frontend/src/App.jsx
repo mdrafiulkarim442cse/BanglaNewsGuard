@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import { LoadingSpinner } from './components/ui'
 import Home from './pages/Home'
 import { LanguageProvider } from './i18n'
+import { useLang } from './i18nContext'
 import { ThemeProvider } from './theme'
 
 const Analyzer = lazy(() => import('./pages/Analyzer'))
@@ -25,18 +26,24 @@ function ScrollToTop() {
   return null
 }
 
+function LocalizedFallback() {
+  const { t } = useLang()
+  return <LoadingSpinner label={t('common.loadingPage')} />
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
         <BrowserRouter>
         <ScrollToTop />
-        <Suspense fallback={<LoadingSpinner label="Loading page…" />}>
+        <Suspense fallback={<LocalizedFallback />}>
           <Routes>
             <Route element={<Layout />}>
               <Route path="/" element={<Home />} />
               <Route path="/analyze" element={<Analyzer />} />
               <Route path="/result/:id" element={<Result />} />
+              <Route path="/history/:id" element={<Result />} />
               <Route path="/methodology" element={<Methodology />} />
               <Route path="/limitations" element={<Limitations />} />
               <Route path="/references" element={<References />} />

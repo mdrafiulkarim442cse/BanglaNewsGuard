@@ -2,9 +2,16 @@
 from __future__ import annotations
 
 import json
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from ..models import AnalysisRecord
+
+_SORT_COLUMNS = {
+    "created_at_desc": (AnalysisRecord.created_at.desc(), AnalysisRecord.id.desc()),
+    "created_at_asc": (AnalysisRecord.created_at.asc(), AnalysisRecord.id.asc()),
+    "score_desc": (AnalysisRecord.model_score.desc(), AnalysisRecord.id.desc()),
+    "score_asc": (AnalysisRecord.model_score.asc(), AnalysisRecord.id.asc()),
+}
 
 
 def _serialize_details(prediction_result: dict) -> str:
@@ -62,14 +69,59 @@ def save_analysis(session, *, headline, content, prediction_result) -> AnalysisR
     return record
 
 
-def list_history(session, limit: int = 20, offset: int = 0):
-    total = session.query(func.count(AnalysisRecord.id)).scalar() or 0
-    rows = (
-        session.query(AnalysisRecord)
-        .order_by(AnalysisRecord.created_at.desc(), AnalysisRecord.id.desc())
-        .offset(offset).limit(limit).all()
-    )
-    return total, rows
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _apply_filters(query, *, q: str | None = None, prediction: str | None = None):
+    if prediction in ("fake_like", "real_like"):
+        query = query.filter(AnalysisRecord.prediction == prediction)
+    cleaned_q = (q or "").strip()
+    if cleaned_q:
+        pattern = f"%{_escape_like(cleaned_q.lower())}%"
+        query = query.filter(
+            or_(
+                func.lower(func.coalesce(AnalysisRecord.headline, "")).like(pattern, escape="\\"),
+                func.lower(func.coalesce(AnalysisRecord.content, "")).like(pattern, escape="\\"),
+                func.lower(func.coalesce(AnalysisRecord.display_label, "")).like(pattern, escape="\\"),
+            )
+        )
+    return query
+
+
+def list_history(
+    session,
+    limit: int = 20,
+    offset: int = 0,
+    *,
+    q: str | None = None,
+    prediction: str | None = None,
+    sort: str = "created_at_desc",
+):
+    filtered = _apply_filters(session.query(AnalysisRecord), q=q, prediction=prediction)
+    total = filtered.with_entities(func.count(AnalysisRecord.id)).scalar() or 0
+    order_clauses = _SORT_COLUMNS.get(sort, _SORT_COLUMNS["created_at_desc"])
+    rows = filtered.order_by(*order_clauses).offset(offset).limit(limit).all()
+    return int(total), rows
+
+
+def export_history_rows(
+    session,
+    *,
+    q: str | None = None,
+    prediction: str | None = None,
+    sort: str = "created_at_desc",
+    limit: int | None = None,
+    offset: int = 0,
+):
+    filtered = _apply_filters(session.query(AnalysisRecord), q=q, prediction=prediction)
+    order_clauses = _SORT_COLUMNS.get(sort, _SORT_COLUMNS["created_at_desc"])
+    query = filtered.order_by(*order_clauses)
+    if offset:
+        query = query.offset(offset)
+    if limit is not None:
+        query = query.limit(limit)
+    return query.all()
 
 
 def get_history_item(session, record_id: int):

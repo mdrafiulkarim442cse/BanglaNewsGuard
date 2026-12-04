@@ -1,196 +1,67 @@
-// Minimal EN/BN language switch for the main user-facing strings.
-// Bangla-first (default 'bn'); the choice persists in localStorage.
-// Strings not in the dictionary stay as written (model labels, numbers,
-// API-driven content). No fake content is introduced by translation.
-import { useEffect, useState } from 'react'
-import { LangContext } from './i18nContext'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { formatTranslation, LangContext } from './i18nContext'
+import { STRINGS } from './i18nStrings'
+import { NEWS_TRANSLATION_MODES, NEWS_TRANSLATION_STORAGE_KEY } from './utils/newsTranslator'
 
-const STRINGS = {
-  bn: {
-    'nav.home': 'হোম',
-    'nav.analyzer': 'বিশ্লেষক',
-    'nav.methodology': 'পদ্ধতি',
-    'nav.limitations': 'সীমাবদ্ধতা',
-    'nav.references': 'তথ্যসূত্র',
-    'nav.dashboard': 'ড্যাশবোর্ড',
-    'nav.history': 'ইতিহাস',
-    'nav.about': 'পরিচিতি',
-    'nav.settings': 'সেটিংস',
-    'nav.language': 'English',
-    'home.hero.kicker': 'মেশিন লার্নিং · বাংলা এনএলপি · লোকাল-ফার্স্ট',
-    'home.hero.titleA': 'এই বাংলা খবরটি কি',
-    'home.hero.real': 'সত্য',
-    'home.hero.titleB': '— নাকি',
-    'home.hero.fake': 'ভুয়া-সদৃশ?',
-    'home.hero.sub': 'শিরোনাম ও পুরো সংবাদ লিখুন। প্রশিক্ষিত TF-IDF + Logistic Regression মডেল বাংলা লেখা বিশ্লেষণ করে সম্ভাব্যতা-ভিত্তিক অনুমান দেবে — প্রমাণিত সত্যের দাবি নয়।',
-    'home.hero.ctaAnalyze': 'সংবাদ বিশ্লেষণ করুন →',
-    'home.hero.ctaDashboard': 'ড্যাশবোর্ড দেখুন',
-    'home.stats.total': 'মোট বিশ্লেষণ',
-    'home.stats.fake': 'ভুয়া-সদৃশ',
-    'home.stats.real': 'সত্য-সদৃশ',
-    'home.how.eyebrow': 'কীভাবে কাজ করে',
-    'home.how.title': 'তিন ধাপ, একটি আসল মডেল।',
-    'home.how.sub': 'কোনো বানানো উত্তর নয় — প্রতিটি মতামত প্রশিক্ষিত মডেল থেকে আসে।',
-    'home.step1.title': 'লিখুন',
-    'home.step1.text': 'বাংলায় শিরোনাম ও পুরো সংবাদ। প্রশিক্ষণের সময় ব্যবহৃত একই পরিষ্কার-প্রক্রিয়া প্রয়োগ করা হয়।',
-    'home.step2.title': 'মডেল',
-    'home.step2.text': 'TF-IDF ফিচার Logistic Regression ক্লাসিফায়ারে যায়, যা লেবেলযুক্ত বাংলা সংবাদে প্রশিক্ষিত।',
-    'home.step3.title': 'ফলাফল',
-    'home.step3.text': 'ভুয়া-সদৃশ / সত্য-সদৃশ লেবেল ও মডেল স্কোর পাবেন — সাথে যাচাইয়ের সতর্কবার্তা।',
-    'home.limits.title': 'এই টুল যা করতে পারে না',
-    'home.limits.text': 'মডেল স্কোর প্রশিক্ষণ-ডেটার প্যাটার্ন-ভিত্তিক অনুমান। এটি কোনো দাবি যাচাই করে না, উৎস যাচাই করে না, বা সত্য প্রমাণ করে না। গুরুত্বপূর্ণ সংবাদ শেয়ার করার আগে নির্ভরযোগ্য উৎসে যাচাই করুন।',
-    'analyzer.title': 'সংবাদ বিশ্লেষক',
-    'analyzer.sub': 'বাংলা সংবাদ লিখুন, মডেল-ভিত্তিক ভুয়া-সদৃশ / সত্য-সদৃশ অনুমান পান। আপনার লেখা শুধু লোকাল ব্যাকএন্ডেই যায়।',
-    'analyzer.sample': 'নমুনা লোড করুন',
-    'analyzer.nextSample': 'পরবর্তী নমুনা',
-    'analyzer.loadingSample': 'লোড হচ্ছে…',
-    'analyzer.sampleDemoTitle': 'স্বয়ংক্রিয় ডেটাসেট নমুনা (Fake ↔ Real)',
-    'analyzer.sampleDemoSub': 'প্রকৃত ভুয়া ও সত্য ডেটাসেট থেকে পর্যায়ক্রমে র‍্যান্ডম খবর লোড করুন (মডেলের পূর্বাভাস থেকে আলাদা)',
-    'analyzer.sampleEmpty': 'কোনো ডেটাসেট নমুনা পাওয়া যায়নি।',
-    'analyzer.headline': 'বাংলা সংবাদের শিরোনাম',
-    'analyzer.headlineOptional': '(সংবাদ থাকলে ঐচ্ছিক)',
-    'analyzer.content': 'সংবাদের সম্পূর্ণ বিষয়বস্তু',
-    'analyzer.analyze': 'সংবাদ বিশ্লেষণ করুন',
-    'analyzer.analyzing': 'বিশ্লেষণ চলছে…',
-    'analyzer.clear': 'মুছুন',
-    'analyzer.emptyError': 'শিরোনাম বা সংবাদের বিষয়বস্তু লিখুন (অথবা দুটোই)।',
-    'analyzer.disabled': 'মডেল লোড না হওয়া পর্যন্ত বিশ্লেষণ বন্ধ আছে।',
-    'analyzer.failed': 'বিশ্লেষণ ব্যর্থ হয়েছে',
-    'result.title': 'বিশ্লেষণের ফলাফল',
-    'result.analyzeAnother': 'আরেকটি বিশ্লেষণ করুন',
-    'result.viewHistory': 'ইতিহাস দেখুন',
-    'result.submitted': 'জমা দেওয়া সংবাদ',
-    'result.fakeReal': 'ভুয়া / সত্য মূল্যায়ন',
-    'result.relation': 'শিরোনাম–সংবাদ সামঞ্জস্য',
-    'result.explanation': 'ব্যাখ্যা: কোন শব্দগুলো প্রভাব ফেলেছে',
-    'result.explanationNote': 'এই শব্দগুলো মডেলের সিদ্ধান্তে প্রভাব ফেলেছে — এগুলো সংবাদের সত্যতার প্রমাণ নয়।',
-    'result.uncertain': 'সতর্কতা: অনিশ্চিত ফলাফল',
-    'result.limitations': 'সীমাবদ্ধতা',
-    'dashboard.subtitle': 'ব্যাকএন্ড API থেকে সরাসরি প্রাপ্ত পরিসংখ্যান — কোনো বানানো সংখ্যা নেই।',
-    // Settings
-    'settings.subtitle': 'থিম ও ভাষা বেছে নিন এবং অ্যাপের বর্তমান অবস্থা দেখুন।',
-    'settings.themeDesc': 'অ্যাপের রঙের ধরন বেছে নিন। System বেছে নিলে আপনার ডিভাইসের সেটিংস অনুসরণ করা হবে।',
-    'settings.themeLight': 'হালকা (Light)',
-    'settings.themeDark': 'গাঢ় (Dark)',
-    'settings.themeSystem': 'সিস্টেম (System)',
-    'settings.languageDesc': 'ইন্টারফেসের ভাষা বেছে নিন। সংবাদের শিরোনাম ও লেখা কখনো অনুবাদ করা হয় না।',
-    'settings.languageBn': 'বাংলা (Bangla)',
-    'settings.languageEn': 'English',
-    'settings.appInfoDesc': 'অ্যাপের সংস্করণ ও লাইভ মডেলের অবস্থা (ব্যাকএন্ড থেকে সরাসরি)।',
-    'settings.appVersion': 'সংস্করণ',
-    'settings.modelStatus': 'মডেলের অবস্থা',
-    'settings.modelLoaded': 'মডেল লোড করা হয়েছে',
-    'settings.modelNotLoaded': 'কোনো মডেল লোড হয়নি',
-    'settings.backendDown': 'ব্যাকএন্ড পাওয়া যাচ্ছে না',
-    'settings.backendDownText': 'ফ্রন্টএন্ড চলছে, কিন্তু FastAPI ব্যাকএন্ডের সাথে সংযোগ হচ্ছে না। মডেলের অবস্থা যাচাই করতে ব্যাকএন্ড চালু করুন।',
-    'settings.checking': 'পরীক্ষা করা হচ্ছে…',
-    'settings.modelVersion': 'মডেলের সংস্করণ',
-    'settings.moduleA': 'Module A সঠিকতা (র‍্যান্ডম স্প্লিট)',
-    'settings.moduleB': 'Module B সঠিকতা (র‍্যান্ডম স্প্লিট)',
-    'common.loading': 'লোড হচ্ছে…',
-    'footer.tag': 'TF-IDF + Logistic Regression · লোকাল-ফার্স্ট, আপনার ডেটা আপনার মেশিনেই থাকে।',
-    'footer.note': 'মডেলের অনুমান স্বয়ংক্রিয় ধারণা, স্বাধীন সত্য যাচাই নয়।',
-  },
-  en: {
-    'nav.home': 'Home',
-    'nav.analyzer': 'Analyzer',
-    'nav.methodology': 'Methodology',
-    'nav.limitations': 'Limitations',
-    'nav.references': 'References',
-    'nav.dashboard': 'Dashboard',
-    'nav.history': 'History',
-    'nav.about': 'About',
-    'nav.settings': 'Settings',
-    'nav.language': 'বাংলা',
-    'home.hero.kicker': 'Machine Learning · Bangla NLP · Local-first',
-    'home.hero.titleA': 'Is this Bangla news',
-    'home.hero.real': 'real',
-    'home.hero.titleB': '— or',
-    'home.hero.fake': 'fake-like?',
-    'home.hero.sub': 'Paste a headline and article. A trained TF-IDF + Logistic Regression model analyses the Bangla text and returns a probability-based estimate — never a claim of proven truth.',
-    'home.hero.ctaAnalyze': 'Analyze news →',
-    'home.hero.ctaDashboard': 'View dashboard',
-    'home.stats.total': 'Total analyses',
-    'home.stats.fake': 'Fake-like',
-    'home.stats.real': 'Real-like',
-    'home.how.eyebrow': 'How it works',
-    'home.how.title': 'Three steps, one real model.',
-    'home.how.sub': 'No canned answers — every verdict comes from the trained model.',
-    'home.step1.title': 'Paste',
-    'home.step1.text': 'Headline and full article text, in Bangla. The same cleaning used in training is applied.',
-    'home.step2.title': 'Model',
-    'home.step2.text': 'TF-IDF features feed a Logistic Regression classifier trained on labelled Bangla news.',
-    'home.step3.title': 'Verdict',
-    'home.step3.text': 'You get a fake-like / real-like label with a model score — plus a verification disclaimer.',
-    'home.limits.title': 'What this tool cannot do',
-    'home.limits.text': 'A model score is a pattern-based estimate from training data. It does not fact-check a claim, verify a source, or prove truth. Always check important news against trusted sources before sharing it.',
-    'analyzer.title': 'News Analyzer',
-    'analyzer.sub': 'Paste Bangla news and get a model-based fake-like / real-like estimate. Your text is sent only to the local backend.',
-    'analyzer.sample': 'Load Sample',
-    'analyzer.nextSample': 'Next Sample',
-    'analyzer.loadingSample': 'Loading…',
-    'analyzer.sampleDemoTitle': 'Automatic Dataset Sample Loader (Fake ↔ Real)',
-    'analyzer.sampleDemoSub': 'Load alternating random records directly from the original Fake and Real datasets',
-    'analyzer.sampleEmpty': 'No sample records are available in the datasets.',
-    'analyzer.headline': 'Bangla News Headline',
-    'analyzer.headlineOptional': '(optional if content is given)',
-    'analyzer.content': 'Complete News Content',
-    'analyzer.analyze': 'Analyze News',
-    'analyzer.analyzing': 'Analyzing…',
-    'analyzer.clear': 'Clear',
-    'analyzer.emptyError': 'Please enter a headline or article content (or both).',
-    'analyzer.disabled': 'Analysis is disabled until the model is loaded.',
-    'analyzer.failed': 'Analysis failed',
-    'result.title': 'Analysis Result',
-    'result.analyzeAnother': 'Analyze another',
-    'result.viewHistory': 'View history',
-    'result.submitted': 'Submitted news',
-    'result.fakeReal': 'Fake / Real Assessment',
-    'result.relation': 'Headline–Content Consistency',
-    'result.explanation': 'Explanation: which words influenced the model',
-    'result.explanationNote': 'These words influenced the model’s decision — they are not evidence about the truth of the news.',
-    'result.uncertain': 'Caution: uncertain result',
-    'result.limitations': 'Limitations',
-    'dashboard.subtitle': 'Live numbers from the backend API — nothing here is hardcoded.',
-    // Settings
-    'settings.subtitle': 'Choose your theme and language, and see the current app status.',
-    'settings.themeDesc': 'Choose the app colour scheme. System follows your device setting.',
-    'settings.themeLight': 'Light',
-    'settings.themeDark': 'Dark',
-    'settings.themeSystem': 'System',
-    'settings.languageDesc': 'Choose the interface language. News headlines and content are never translated.',
-    'settings.languageBn': 'বাংলা (Bangla)',
-    'settings.languageEn': 'English',
-    'settings.appInfoDesc': 'App version and live model status, read directly from the backend.',
-    'settings.appVersion': 'Version',
-    'settings.modelStatus': 'Model status',
-    'settings.modelLoaded': 'Models loaded',
-    'settings.modelNotLoaded': 'No model loaded',
-    'settings.backendDown': 'Backend unavailable',
-    'settings.backendDownText': 'The frontend is up, but it cannot reach the FastAPI backend. Start the backend to check the model status.',
-    'settings.checking': 'Checking…',
-    'settings.modelVersion': 'Model version',
-    'settings.moduleA': 'Module A accuracy (random split)',
-    'settings.moduleB': 'Module B accuracy (random split)',
-    'common.loading': 'Loading…',
-    'footer.tag': 'TF-IDF + Logistic Regression · Local-first, no data leaves your machine.',
-    'footer.note': 'Predictions are automated estimates, not independent fact verification.',
-  },
+function readStoredLang() {
+  try {
+    const saved = localStorage.getItem('bng-lang')
+    return saved === 'en' || saved === 'bn' ? saved : 'bn'
+  } catch {
+    return 'bn'
+  }
+}
+
+function readStoredNewsTranslation() {
+  try {
+    const saved = localStorage.getItem(NEWS_TRANSLATION_STORAGE_KEY)
+    return NEWS_TRANSLATION_MODES.includes(saved) ? saved : 'never'
+  } catch {
+    return 'never'
+  }
 }
 
 export function LanguageProvider({ children }) {
-  const [lang, setLang] = useState(() => {
-    try { return localStorage.getItem('bng-lang') || 'bn' } catch { return 'bn' }
-  })
+  const [lang, setLang] = useState(readStoredLang)
+  const [newsTranslation, setNewsTranslationState] = useState(readStoredNewsTranslation)
+
   useEffect(() => {
-    try { localStorage.setItem('bng-lang', lang) } catch { /* ignore */ }
-    document.documentElement.lang = lang === 'bn' ? 'bn' : 'en'
+    try {
+      localStorage.setItem('bng-lang', lang)
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+    document.documentElement.lang = lang
   }, [lang])
-  const value = {
-    lang,
-    setLang,
-    t: (key) => STRINGS[lang][key] ?? STRINGS.en[key] ?? key,
-    toggle: () => setLang((l) => (l === 'bn' ? 'en' : 'bn')),
-  }
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NEWS_TRANSLATION_STORAGE_KEY, newsTranslation)
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }, [newsTranslation])
+
+  const setNewsTranslation = useCallback((mode) => {
+    setNewsTranslationState(NEWS_TRANSLATION_MODES.includes(mode) ? mode : 'never')
+  }, [])
+
+  const t = useCallback(
+    (key, vars) => {
+      const template = STRINGS[lang]?.[key] ?? STRINGS.en?.[key] ?? key
+      return formatTranslation(template, vars)
+    },
+    [lang],
+  )
+
+  const toggle = useCallback(() => {
+    setLang((l) => (l === 'bn' ? 'en' : 'bn'))
+  }, [])
+
+  const value = useMemo(
+    () => ({ lang, setLang, t, toggle, newsTranslation, setNewsTranslation }),
+    [lang, t, toggle, newsTranslation, setNewsTranslation],
+  )
+
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>
 }

@@ -146,8 +146,8 @@ describe('RelationCard and ExplanationCard rendering', () => {
       },
     }
     render(<RelationCard relation={relation} mismatchWarning={null} />)
-    expect(screen.getByText('সম্পর্কিত')).toBeInTheDocument()
-    // "Related" appears in the triage badge, the assessment line and the P (Related) bar.
+    expect(screen.getAllByText('Related').length).toBeGreaterThan(0)
+    // "Related" appears in the triage badge, header heading, assessment line and P (Related) bar.
     expect(screen.getAllByText(/Related/).length).toBeGreaterThan(0)
     expect(screen.getByText(/Matched headline terms/)).toBeInTheDocument()
   })

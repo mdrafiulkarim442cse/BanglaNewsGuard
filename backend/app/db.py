@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from .models import Base
@@ -11,14 +11,32 @@ from .models import Base
 
 def make_engine(db_path: Path):
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    return create_engine(
-        f"sqlite:///{db_path}", connect_args={"check_same_thread": False})
+    engine = create_engine(
+        f"sqlite:///{db_path}",
+        connect_args={"check_same_thread": False, "timeout": 15.0},
+    )
+
+    @event.listens_for(engine, "connect")
+    def _configure_sqlite_pragmas(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("PRAGMA busy_timeout=5000")
+            if str(db_path) != ":memory:":
+                cursor.execute("PRAGMA journal_mode=WAL")
+                cursor.execute("PRAGMA synchronous=NORMAL")
+        except Exception:
+            # Read-only or ephemeral filesystems fall back safely to SQLite defaults.
+            pass
+        finally:
+            cursor.close()
+
+    return engine
 
 
 def init_db(engine) -> None:
     Base.metadata.create_all(engine)
-    # Safe migration for databases created before the relation columns
-    # existed (Milestone 3): add them if missing, never drop data.
+    # Safe migration for databases created before the relation columns & indexes
+    # existed: add missing columns/indexes cleanly, never drop data.
     from sqlalchemy import inspect, text
 
     with engine.begin() as conn:
@@ -31,6 +49,13 @@ def init_db(engine) -> None:
         ):
             if name not in cols:
                 conn.execute(text(f"ALTER TABLE analyses ADD COLUMN {name} {ddl}"))
+
+        for idx_ddl in (
+            "CREATE INDEX IF NOT EXISTS ix_analyses_created_at_id ON analyses (created_at DESC, id DESC)",
+            "CREATE INDEX IF NOT EXISTS ix_analyses_prediction ON analyses (prediction)",
+            "CREATE INDEX IF NOT EXISTS ix_analyses_relation_prediction ON analyses (relation_prediction)",
+        ):
+            conn.execute(text(idx_ddl))
 
 
 def make_session_factory(engine):

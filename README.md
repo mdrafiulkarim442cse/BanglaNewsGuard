@@ -16,7 +16,12 @@
 [`docs/DATASET_LIMITATIONS.md`](docs/DATASET_LIMITATIONS.md),
 [`docs/UPGRADE_CHANGELOG.md`](docs/UPGRADE_CHANGELOG.md),
 [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md),
-[`TEST-REPORT.md`](TEST-REPORT.md).
+[`TEST-REPORT.md`](TEST-REPORT.md),
+[`docs/DESIGN.md`](docs/DESIGN.md),
+[`docs/DESIGN_TOKENS.md`](docs/DESIGN_TOKENS.md),
+[`docs/COMPONENTS.md`](docs/COMPONENTS.md),
+[`docs/PAGE_INVENTORY.md`](docs/PAGE_INVENTORY.md),
+[`docs/ANIMATION_GUIDE.md`](docs/ANIMATION_GUIDE.md).
 Title-defense & final-defense packages: [`docs/title-defense/`](docs/title-defense/),
 [`docs/final-defense/`](docs/final-defense/).
 
@@ -44,7 +49,7 @@ Title-defense & final-defense packages: [`docs/title-defense/`](docs/title-defen
   with matched & missing headline key terms/digits (`96.5%` detection on 200 isolated swapped-Real articles
   at `2.0%` false alarm; `100.0%` on 50-pair stress suite) alongside bilingual `explanation_summary_en` / `explanation_summary_bn`.
 - **Honest Generalization Limits (`docs/MODEL_EVALUATION.md`):** On canonical `GroupShuffleSplit`
-  (`n=2,036`), Module A drops to **29.17%** (`22.92%` Macro-F1); nested `StratifiedGroupKFold(5)`
+  (`n=2,036`), the production model (`logreg_word_char_lsa`, base of `fake-real-v3-sigmoid`) drops to **30.70%** (`25.31%` Macro-F1); nested `StratifiedGroupKFold(5)`
   yields `70.18%` mixed-fold mean vs **50.51% pooled OOF** (`35.85%` Macro-F1, `3,987` rows),
   and 22-domain nested `LOGO` pooled OOF is **50.01%** (`Facebook Page = 2.31%`, `Earki.com = 0.19%`).
   Domain-grouped `within_fake` (`2.23%`) confirms `Earki.com` (`527/536` `Unrelated`) saturation.
@@ -214,8 +219,8 @@ uncertainty warning and a limitations section with the grouped-split
 numbers. The Methodology page shows the live metrics from
 `/api/model/metrics`.
 
-Verification 2026-12-03 (merged v1.0 tree, Linux): `npm --prefix frontend run build` → **passed**
-in `1.21s` (`React.lazy` code-split: `320.12 kB` main chunk, `369.61 kB` async Dashboard, **0 chunk warnings**). `npm --prefix frontend run lint` → **0 errors, 0 warnings** (`34` files, `104` rules). `npm --prefix frontend run test` → **13 passed, 0 failed**; `npx vitest run` → **32 passed, 0 failed**.
+Verification 2026-12-04 (Dec 4 tree, Linux): `npm --prefix frontend run build` → **passed**
+in `1.75s` (`Dashboard` async chunk `9.06 kB` / `2.86 kB` gzip, **0 chunk warnings**). `npm --prefix frontend run lint` → **0 errors, 0 warnings** (`44` files, `104` rules). `npm --prefix frontend run test` → **13 passed, 0 failed**; `npx vitest run` → **47 passed, 0 failed**.
 
 ## Deploy on Vercel (free Hobby tier) — prepared, not deployed
 
@@ -242,20 +247,20 @@ the Vercel dashboard and redeploy once. History does **not** persist
 on Vercel (ephemeral `/tmp` filesystem). Full details:
 [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md).
 
-## Tests — 2026-12-03 (see `TEST-REPORT.md` & `docs/FYDP_FINALIZATION_TEST_REPORT.md`)
+## Tests — 2026-12-04 (see `TEST-REPORT.md` & `docs/FYDP_FINALIZATION_TEST_REPORT.md`)
 
-- Backend & ML Unit / Leakage / API / DB Migration Tests (`pytest -v`): **60 passed, 0 failed** (`backend/tests/test_api.py` 15, `backend/tests/test_history_relation.py` 11, `tests/test_calibration_and_leakage.py` 6, `tests/test_explainability.py` 6, `tests/test_ml_pipeline.py` 9, `tests/test_relation_stress.py` 2, `tests/test_sample_loader.py` 4, `tests/test_ultimate_verification.py` 7).
+- Backend & ML Unit / Leakage / API / DB Migration Tests (`pytest -v`): **65 passed, 0 failed** (`backend/tests/test_api.py` 15, `backend/tests/test_api_upgrade.py` 5, `backend/tests/test_history_relation.py` 11, `tests/test_calibration_and_leakage.py` 6, `tests/test_explainability.py` 6, `tests/test_ml_pipeline.py` 9, `tests/test_relation_stress.py` 2, `tests/test_sample_loader.py` 4, `tests/test_ultimate_verification.py` 7).
 - Frontend Unit & Navigation Tests (`npm --prefix frontend run test`): **13 passed, 0 failed** (`tests/branding.test.mjs` 6, `tests/formatConfidence.test.mjs` 4, `tests/navigation.test.mjs` 3 — `formatConfidencePct` `99.9%` cap & `<Link>` SPA navigation).
-- Frontend Component Tests (`npx vitest run`): **32 passed, 0 failed** (component rendering, language switch, theme persistence, routing/navigation).
-- Live integration (`python -u scripts/run_integration_tests.py`, re-run in the merged tree):
+- Frontend Component Tests (`npx vitest run`): **47 passed, 0 failed** across 8 files (`i18nParity.test.js` 1, `highlightBanglaTokens.test.js` 5, `i18n.test.jsx` 6, `theme.test.jsx` 7, `ui.test.jsx` 13, `upgrades.test.jsx` 5, `bilingual.test.jsx` 4, `routing.test.jsx` 6).
+- Live integration (`python -u scripts/run_integration_tests.py`, per `TEST-REPORT.md` — Windows run, not re-executed in this Linux verification):
   no-model mode `14` passed, real-model mode `31` passed (**45 total**, `--bypass-lock` safe alongside active `:5173`) — including
   headline-only, content-only, headline+content, real fake article,
   `GET /api/samples/status` (`2,000` Fake + `2,000` Real), alternating
   `Fake -> Real -> Fake -> Real` sample draws, separate DB `headline` &
   `content` + `details_json` persistence, and sample-to-`/api/analyze` round-trip.
-- Frontend Static Analysis & Build: `oxlint` **0 errors, 0 warnings** (`34` files), `vite build` **passed** (`1.21s`, `0` chunk warnings).
-- MCP Server (stdio smoke check): **passed** (5 tools, health ok, metrics `0.9524` / ECE `0.0181`, real `0.931` / fake `0.996`, history round-trip).
-- **Merged total: 150 passed, 0 failed.** Playwright E2E: **8 tests written in `tests/e2e/`, 0 executed — no result claimed** (the previous `44` passing claim was withdrawn: no Playwright evidence existed in the `v1.0-Final` tree).
+- Frontend Static Analysis & Build: `oxlint` **0 errors, 0 warnings** (`44` files), `vite build` **passed** (`1.75s`, `0` chunk warnings).
+- MCP Server (stdio smoke check): **passed** (5 tools, health ok, models `fake-real-v3-sigmoid` / `relation-paired-v2` loaded, metrics `0.9524` / ECE `0.0181`, sample article `real_like 0.793`, history round-trip).
+- **Total: 184 passed, 0 failed** (65 pytest + 13 frontend JS unit/navigation + 45 live integration + 47 Vitest + 14 Playwright). Playwright E2E: **14 tests in `tests/e2e/`, 14 passed on Microsoft Edge (Windows)** per `TEST-REPORT.md` — count verified (14 `test()` calls in the specs); execution not re-run in this Linux environment (no Chromium/Edge here).
 
 ## Dataset Attribution & Citation
 

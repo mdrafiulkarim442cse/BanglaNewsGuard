@@ -3,7 +3,7 @@
   "task": "fake_real",
   "dataset_version": "BanglaFakeNews2025 v3",
   "dataset_doi": "10.17632/c6hf7g5f3t.3",
-  "training_date": "2026-12-02T21:29:43.220520+00:00",
+  "training_date": "2026-12-03T20:42:52.272649+00:00",
   "feature_configuration": "TfidfVectorizer(word 1-2g, max_features=20000)",
   "hyperparameters": {
     "classifier": "LinearSVC",
@@ -41,7 +41,8 @@
       "macro_f1": 0.9561,
       "macro_precision": 0.957,
       "macro_recall": 0.9561,
-      "latency_ms_per_article": 0.674,
+      "latency_ms_per_article": 0.415,
+      "single_article_latency_ms": null,
       "per_class": {
         "0": {
           "precision": 0.9764,
@@ -70,6 +71,8 @@
         "0",
         "1"
       ],
+      "roc_auc": 0.9919,
+      "pr_auc": 0.9904,
       "length_subgroups": {
         "short_lt_60w": {
           "n": 231,
@@ -115,7 +118,8 @@
       "macro_f1": 0.9068,
       "macro_precision": 0.9116,
       "macro_recall": 0.9142,
-      "latency_ms_per_article": 0.594,
+      "latency_ms_per_article": 0.441,
+      "single_article_latency_ms": null,
       "per_class": {
         "0": {
           "precision": 0.9878,
@@ -144,6 +148,8 @@
         "0",
         "1"
       ],
+      "roc_auc": 0.9879,
+      "pr_auc": 0.9817,
       "length_subgroups": {
         "short_lt_60w": {
           "n": 684,
@@ -182,7 +188,7 @@
   "model_name": "fake_real_svm",
   "artifact_filename": "fake_real_svc.joblib",
   "artifact_bytes": 1173485,
-  "artifact_sha256": "581d9c2ce69aeed04c89f4a2749d3839421f063545f37336e2c68c614a52a961",
+  "artifact_sha256": "695c405926d07ae786606a993c81185fd29c07e7ee7b3b77a5de40b4d07aa630",
   "scikit_learn_version": "1.5.2",
   "serialization_roundtrip_verified": true,
   "alias_of": "fake_real_svm.joblib"

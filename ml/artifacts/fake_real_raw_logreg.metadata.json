@@ -3,7 +3,7 @@
   "task": "fake_real",
   "dataset_version": "BanglaFakeNews2025 v3",
   "dataset_doi": "10.17632/c6hf7g5f3t.3",
-  "training_date": "2026-12-02T21:29:43.220520+00:00",
+  "training_date": "2026-12-03T20:42:52.272649+00:00",
   "feature_configuration": "TfidfVectorizer(word, ngram=(1,2), max_features=20000, min_df=2, sublinear_tf=True, whole_word_bangla_regex)",
   "hyperparameters": {
     "classifier": "LogisticRegression",
@@ -42,7 +42,8 @@
       "macro_f1": 0.9511,
       "macro_precision": 0.9522,
       "macro_recall": 0.9511,
-      "latency_ms_per_article": 0.853,
+      "latency_ms_per_article": 0.453,
+      "single_article_latency_ms": 0.872,
       "per_class": {
         "0": {
           "precision": 0.9737,
@@ -74,6 +75,8 @@
       "brier_score": 0.0436,
       "ece": 0.0846,
       "log_loss": 0.1762,
+      "roc_auc": 0.9905,
+      "pr_auc": 0.9886,
       "reliability_bins": [
         {
           "bin": "0.0-0.1",
@@ -183,7 +186,8 @@
       "macro_f1": 0.2292,
       "macro_precision": 0.3786,
       "macro_recall": 0.4957,
-      "latency_ms_per_article": 0.601,
+      "latency_ms_per_article": 0.326,
+      "single_article_latency_ms": 0.957,
       "per_class": {
         "0": {
           "precision": 0.4667,
@@ -215,6 +219,8 @@
       "brier_score": 0.5274,
       "ece": 0.581,
       "log_loss": 1.4912,
+      "roc_auc": 0.7609,
+      "pr_auc": 0.7079,
       "reliability_bins": [
         {
           "bin": "0.2-0.3",
@@ -312,7 +318,8 @@
       "macro_f1": 0.8741,
       "macro_precision": 0.8882,
       "macro_recall": 0.8849,
-      "latency_ms_per_article": 0.571,
+      "latency_ms_per_article": 0.454,
+      "single_article_latency_ms": 0.667,
       "per_class": {
         "0": {
           "precision": 0.9915,
@@ -344,6 +351,8 @@
       "brier_score": 0.0932,
       "ece": 0.1908,
       "log_loss": 0.3194,
+      "roc_auc": 0.9889,
+      "pr_auc": 0.9833,
       "reliability_bins": [
         {
           "bin": "0.0-0.1",
@@ -446,7 +455,7 @@
   "model_name": "fake_real_raw_logreg",
   "artifact_filename": "fake_real_raw_logreg.joblib",
   "artifact_bytes": 1173569,
-  "artifact_sha256": "1f8d7fb1961676d47d49274d2584932ebe45f3f5a7f4d784f7b75dffe2e6b98c",
+  "artifact_sha256": "7a04601a65b5639fc6f3e7fe4ad91b4a086fae7a743d7231beb18c602511e8cf",
   "scikit_learn_version": "1.5.2",
   "serialization_roundtrip_verified": true
 }

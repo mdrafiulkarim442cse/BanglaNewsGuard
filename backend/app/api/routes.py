@@ -5,14 +5,16 @@ No file paths, environment values or secrets appear in any response.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from ..config import DISPLAY_VERSION
+from ..config import BRANDING, DISPLAY_VERSION
 from ..schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -29,6 +31,7 @@ from ..schemas import (
 from ..services.history import (
     delete_all_history,
     delete_history_item,
+    export_history_rows,
     get_history_item,
     get_statistics,
     list_history,
@@ -59,6 +62,21 @@ def health(request: Request):
     )
 
 
+@router.get("/status")
+def service_status(request: Request):
+    """Service metadata & readiness summary (previously served at root /)."""
+    predictor = request.app.state.predictor
+    return {
+        "service": BRANDING["projectName"],
+        "description": BRANDING["projectDescription"],
+        "version": DISPLAY_VERSION,
+        "developer": BRANDING["developerName"],
+        "copyright": BRANDING["copyrightNotice"],
+        "status": "ok" if predictor.loaded else "degraded",
+        "model_loaded": predictor.loaded,
+    }
+
+
 def _load_evaluation_json(name: str):
     path = Path(__file__).resolve().parents[3] / "ml" / "reports" / name
     try:
@@ -79,6 +97,7 @@ def model_metrics(request: Request):
     headline_matching = _load_evaluation_json("headline_matching_analysis.json")
     thresholds = _load_evaluation_json("calibration_thresholds.json")
     model_selection = _load_evaluation_json("model_selection_report.json")
+    dataset_audit = _load_evaluation_json("dataset_audit.json")
     if not predictor.loaded or fake_real is None:
         return ModelMetricsResponse(
             status="no_model",
@@ -116,6 +135,7 @@ def model_metrics(request: Request):
             "headline_matching": headline_matching,
             "thresholds": thresholds,
             "model_selection": model_selection,
+            "dataset_audit": dataset_audit,
         },
         notes=[
             "Metrics are holdout metrics (seed 42). Random-split numbers measure "
@@ -237,15 +257,113 @@ def _history_item(record) -> HistoryItem:
     )
 
 
+def _safe_csv_cell(val) -> str:
+    if val is None:
+        return ""
+    s = str(val)
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
 @router.get("/history", response_model=HistoryResponse)
 def history(
     request: Request,
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    q: Optional[str] = Query(default=None, max_length=200),
+    prediction: Optional[Literal["fake_like", "real_like"]] = Query(default=None),
+    sort: Literal["created_at_desc", "created_at_asc", "score_desc", "score_asc"] = Query(default="created_at_desc"),
 ):
     with request.app.state.session_factory() as session:
-        total, rows = list_history(session, limit=limit, offset=offset)
+        total, rows = list_history(session, limit=limit, offset=offset, q=q, prediction=prediction, sort=sort)
         return HistoryResponse(total=total, items=[_history_item(r) for r in rows])
+
+
+@router.get("/history/export")
+def export_history(
+    request: Request,
+    format: Literal["json", "csv"] = Query(default="json"),
+    q: Optional[str] = Query(default=None, max_length=200),
+    prediction: Optional[Literal["fake_like", "real_like"]] = Query(default=None),
+    sort: Literal["created_at_desc", "created_at_asc", "score_desc", "score_asc"] = Query(default="created_at_desc"),
+    include_content: bool = Query(default=False),
+    scope: Literal["all", "page"] = Query(default="all"),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """Export filtered analysis history as JSON or CSV across all matching DB rows or current page.
+
+    Article body content is excluded unless ``include_content=true`` is explicitly requested.
+    """
+    with request.app.state.session_factory() as session:
+        rows = export_history_rows(
+            session,
+            q=q,
+            prediction=prediction,
+            sort=sort,
+            limit=limit if scope == "page" else None,
+            offset=offset if scope == "page" else 0,
+        )
+
+    records = []
+    for r in rows:
+        details = parse_details(r)
+        item = {
+            "id": r.id,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "headline": r.headline or "",
+            "text_excerpt": _excerpt(r.content),
+            "prediction": r.prediction,
+            "display_label": r.display_label,
+            "model_score": r.model_score,
+            "prob_real": r.prob_real,
+            "prob_fake": r.prob_fake,
+            "model_version": r.model_version,
+            "prediction_status": details.get("prediction_status"),
+            "relation_prediction": r.relation_prediction,
+            "relation_display_label": r.relation_display_label,
+            "relation_model_version": details.get("relation_model_version"),
+            "lexical_overlap_score": details.get("lexical_overlap_score"),
+            "disclaimer": details.get("disclaimer") or "This is an automated ML prediction, not independent fact verification.",
+        }
+        if include_content:
+            item["content"] = r.content or ""
+        records.append(item)
+
+    if format == "csv":
+        buf = io.StringIO()
+        headers = [
+            "id", "created_at", "headline", "text_excerpt",
+            *(["content"] if include_content else []),
+            "prediction", "display_label", "model_score", "prob_real", "prob_fake",
+            "model_version", "prediction_status", "relation_prediction",
+            "relation_display_label", "relation_model_version", "lexical_overlap_score", "disclaimer",
+        ]
+        writer = csv.writer(buf)
+        writer.writerow(headers)
+        for rec in records:
+            writer.writerow([_safe_csv_cell(rec.get(h)) for h in headers])
+        csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="banglanewsguard-history.csv"'},
+        )
+
+    payload = {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "scope": scope,
+        "filters": {"q": q, "prediction": prediction, "sort": sort},
+        "include_content": include_content,
+        "total_exported": len(records),
+        "records": records,
+    }
+    return Response(
+        content=json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="banglanewsguard-history.json"'},
+    )
 
 
 @router.get("/history/{record_id}")

@@ -1,4 +1,5 @@
-import { PageHeader } from '../components/ui'
+import { useState } from 'react'
+import { Icon, PageHeader } from '../components/ui'
 import { useLang } from '../i18nContext'
 
 const PAPERS = [
@@ -55,6 +56,16 @@ const PAPERS = [
 export default function References() {
   const { lang } = useLang()
   const isBn = lang === 'bn'
+  const [copiedId, setCopiedId] = useState('')
+
+  function handleCopy(id, text) {
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        setCopiedId(id)
+        setTimeout(() => setCopiedId((prev) => (prev === id ? '' : prev)), 2000)
+      }).catch(() => {})
+    }
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -68,13 +79,13 @@ export default function References() {
         }
       />
 
-      <section className="card border-indigo-200 dark:border-indigo-800 bg-gradient-to-br from-indigo-50/70 dark:from-indigo-950/70 via-white dark:via-slate-900 to-violet-50/50 dark:to-violet-950/60 p-6 dark:border-indigo-800 dark:from-indigo-950/60 dark:via-slate-900 dark:to-violet-950/50">
+      <section className="card border-[#167C83]/30 bg-[#EAF7F8]/45 p-6 dark:border-[#42C8D3]/30 dark:bg-[#142238]">
         <p className="eyebrow">{isBn ? 'প্রাথমিক ডেটাসেট (অপরিবর্তিত মূল উৎস)' : 'Primary Dataset (Fixed Source)'}</p>
-        <h2 className="mt-1 font-display text-xl font-bold text-slate-900 dark:text-slate-100">
+        <h2 className="mt-1 font-display text-xl font-bold text-[#172B43] dark:text-[#EDF3FA]">
           BanglaFakeNews2025 — Version 3 (CC BY 4.0)
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-          <strong>[7]</strong> Maliha, S., Hossain, M. S. (Bangladesh University of Professionals), &amp; Anwar, M. M.
+        <p className="mt-2 text-sm leading-relaxed text-[#172B43] dark:text-[#EDF3FA]">
+          <strong className="font-mono text-[#167C83] dark:text-[#42C8D3]">[7]</strong> Maliha, S., Hossain, M. S. (Bangladesh University of Professionals), &amp; Anwar, M. M.
           (Jahangirnagar University). <em>BanglaFakeNews2025, Version 3.</em> Mendeley Data.
         </p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
@@ -82,14 +93,18 @@ export default function References() {
             href="https://data.mendeley.com/datasets/c6hf7g5f3t/3"
             target="_blank"
             rel="noreferrer"
-            className="chip bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-200"
+            className="chip border border-[#167C83]/30 bg-white text-[#167C83] transition-colors hover:bg-[#EAF7F8] dark:border-[#42C8D3]/30 dark:bg-[#0B1422] dark:text-[#42C8D3]"
           >
             DOI: 10.17632/c6hf7g5f3t.3 ↗
           </a>
-          <span className="chip bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200">License: CC BY 4.0</span>
-          <span className="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">4,000 Bangla Articles (2,000 Real / 2,000 Fake)</span>
+          <span className="chip border border-[#25866E]/25 bg-[#EBF7F4] text-[#25866E] dark:border-[#34C79B]/30 dark:bg-[#0E2923] dark:text-[#34C79B]">
+            {isBn ? 'লাইসেন্স: CC BY 4.0' : 'License: CC BY 4.0'}
+          </span>
+          <span className="chip border border-[#DFE6EF] bg-white text-[#172B43] dark:border-[#2A3C53] dark:bg-[#0B1422] dark:text-[#EDF3FA]">
+            {isBn ? '৪,০০০ বাংলা সংবাদ (২,০০০ সত্য / ২,০০০ ভুয়া)' : '4,000 Bangla Articles (2,000 Real / 2,000 Fake)'}
+          </span>
         </div>
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-3 text-xs text-[#63748A] dark:text-[#A4B3C5]">
           {isBn
             ? 'বিঃদ্রঃ শুধুমাত্র মূল বাংলা Excel ফাইল দুটি (Bangla_Real_News_Dataset.xlsx ও Bangla_Fake_News_Dataset.xlsx) প্রোডাকশন মডেলে ব্যবহৃত হয়েছে; ইংরেজি অনুবাদ বাদ দেওয়া হয়েছে।'
             : 'Note: Only the two original Bangla Excel files were used in production models; English translations were excluded.'}
@@ -97,26 +112,36 @@ export default function References() {
       </section>
 
       <section className="card space-y-4 p-6">
-        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">
+        <h2 className="font-display text-lg font-bold text-[#172B43] dark:text-[#EDF3FA]">
           {isBn ? 'যাচাইকৃত গবেষণাপত্রসমূহ' : 'Verified Academic Literature'}
         </h2>
         <ol className="space-y-4">
           {PAPERS.map((p) => (
-            <li key={p.id} className="rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 p-4">
-              <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                <span className="font-bold text-indigo-700 dark:text-indigo-300">{p.id}</span> {p.citation}
+            <li key={p.id} className="rounded-xl border border-[#DFE6EF] bg-[#F5F7FB] p-4 dark:border-[#2A3C53] dark:bg-[#0B1422]/75">
+              <p className="text-sm leading-relaxed text-[#172B43] dark:text-[#EDF3FA]">
+                <span className="font-mono font-bold text-[#167C83] dark:text-[#42C8D3]">{p.id}</span> {p.citation}
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#63748A] dark:text-[#A4B3C5]">
                 {isBn ? p.noteBn : p.noteEn}
               </p>
-              <a
-                href={p.url}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1.5 inline-block text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
-              >
-                {p.url} ↗
-              </a>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DFE6EF] pt-2.5 dark:border-[#2A3C53]">
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block break-all text-xs font-semibold text-[#167C83] hover:underline dark:text-[#42C8D3]"
+                >
+                  {p.url} ↗
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(p.id, `${p.citation} ${p.url}`)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DFE6EF] bg-white px-2.5 py-1 text-xs font-semibold text-[#63748A] transition-colors hover:border-[#167C83]/40 hover:text-[#167C83] dark:border-[#2A3C53] dark:bg-[#142238] dark:text-[#A4B3C5] dark:hover:text-[#42C8D3]"
+                >
+                  <Icon name={copiedId === p.id ? 'check' : 'doc'} className="h-3.5 w-3.5" />
+                  {copiedId === p.id ? (isBn ? 'কপি হয়েছে' : 'Copied') : (isBn ? 'উদ্ধৃতি কপি' : 'Copy citation')}
+                </button>
+              </div>
             </li>
           ))}
         </ol>
